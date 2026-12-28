@@ -1,0 +1,30 @@
+# Increation Vertical Slice: The Mediterranean Basin (500 BCE - 500 CE)
+# Demonstrates minimal real-world macro data + event-sourced history chronicle
+# layered onto the Eatscharted 2.5D Living Cartography pipeline.
+
+chart.clear()
+
+# 1. Load compact regional Earth skeleton (DEM + Climate + Major Rivers)
+earth.configure_region(
+    name="mediterranean_slice",
+    min_lat=28.0, max_lat=48.0,
+    min_lon=-10.0, max_lon=38.0,
+    world_width=1024.0,
+    world_height=512.0,
+    seed=2026
+)
+
+# Optional real-world GIS packs baked by tools/bake_earth_data.py (falls back gracefully if absent)
+earth.load_dem("data/mediterranean.dem16")
+earth.load_climate("data/mediterranean.clim")
+earth.load_rivers("data/mediterranean.rivers")
+
+# 2. Load event-sourced historical chronicle (keyframed POIs, routes, empires, mutations)
+history.load_chronicle("data/mediterranean_chronicle.json")
+
+# 3. Set starting historical year (try -218 for Second Punic War, 117 for Pax Romana, 476 for Late Antiquity)
+history.set_year(117)
+
+# 4. Place explorer near Rome (41.9028 N, 12.4964 E)
+earth.set_hero_latlon(lat=41.9028, lon=12.4964)
+chart.trigger_discovery("ROMA", "Imperium Romanum - 117 CE")

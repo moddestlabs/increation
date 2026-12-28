@@ -1,0 +1,1708 @@
+{
+  "title": "Increation: Biblical & Ancient World Chronicle (3000 BCE - 100 CE+)",
+  "pois": [
+    {
+      "id": "ur",
+      "lat": 30.9625,
+      "lon": 46.1031,
+      "seed": 3001,
+      "keyframes": [
+        {
+          "year": -3000,
+          "name": "UR OF THE CHALDEES",
+          "subtitle": "Sumerian City-State & Great Ziggurat",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "wonder": "ZigguratOfUr",
+          "scriptureRef": "Genesis 11:28-31",
+          "historicalNote": "Major Sumerian port near the Euphrates mouth; home of Terah and Abram before departing for Haran."
+        },
+        {
+          "year": -539,
+          "name": "UR",
+          "subtitle": "Declining Euphrates Sanctuary",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "wonder": "ZigguratOfUr",
+          "historicalNote": "As the Euphrates shifted course eastward, Ur gradually dwindled."
+        },
+        {
+          "year": -300,
+          "name": "RUINS OF UR",
+          "subtitle": "Deserted Sumerian Ziggurat",
+          "tier": "Ruins",
+          "culture": "MesopotamianMudbrick",
+          "historicalNote": "Abandoned mudbrick terraces standing over the southern Mesopotamian plain."
+        }
+      ]
+    },
+    {
+      "id": "babylon",
+      "lat": 32.5364,
+      "lon": 44.4208,
+      "seed": 3002,
+      "keyframes": [
+        {
+          "year": -2300,
+          "name": "BABEL / BABYLON",
+          "subtitle": "Plain of Shinar Settlement",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Genesis 11:1-9",
+          "historicalNote": "Ancient Mesopotamian hub on the Euphrates associated with the Tower of Babel and later Hammurabi."
+        },
+        {
+          "year": -1792,
+          "name": "BABYLON",
+          "subtitle": "Capital of Hammurabi",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "historicalNote": "Rose to regional prominence under the Old Babylonian Empire and the Code of Hammurabi."
+        },
+        {
+          "year": -605,
+          "name": "BABYLON",
+          "subtitle": "Neo-Babylonian Capital & Ishtar Gate",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "wonder": "IshtarGate",
+          "scriptureRef": "2 Kings 24-25; Daniel 1-5",
+          "historicalNote": "Rebuilt in glazed cobalt brick by Nebuchadnezzar II; seat of the Judean exile and the visions of Daniel."
+        },
+        {
+          "year": -539,
+          "name": "BABYLON",
+          "subtitle": "Persian Satrapy Capital",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "wonder": "IshtarGate",
+          "scriptureRef": "Daniel 5:30; Ezra 1:1-4",
+          "historicalNote": "Taken peacefully by Cyrus the Great in 539 BCE, who issued the decree permitting the Jews to return to Jerusalem."
+        },
+        {
+          "year": -141,
+          "name": "BABYLON",
+          "subtitle": "Waning Ancient Metropolis",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "historicalNote": "Overshadowed by Seleucia and Ctesiphon on the Tigris."
+        }
+      ]
+    },
+    {
+      "id": "nineveh",
+      "lat": 36.3594,
+      "lon": 43.1528,
+      "seed": 3003,
+      "keyframes": [
+        {
+          "year": -2500,
+          "name": "NINEVEH",
+          "subtitle": "Ancient Tigris Crossing",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Genesis 10:11",
+          "historicalNote": "One of the oldest cities on the upper Tigris River."
+        },
+        {
+          "year": -850,
+          "name": "NINEVEH",
+          "subtitle": "Great Capital of Assyria",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Jonah 1-4; Nahum 1-3",
+          "historicalNote": "Imperial seat of Sennacherib and Ashurbanipal; visited by the prophet Jonah."
+        },
+        {
+          "year": -612,
+          "name": "RUINS OF NINEVEH",
+          "subtitle": "Fallen Assyrian Capital",
+          "tier": "Ruins",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Nahum 3:7; Zephaniah 2:13",
+          "historicalNote": "Sacked in 612 BCE by a coalition of Babylonians and Medes."
+        }
+      ]
+    },
+    {
+      "id": "haran",
+      "lat": 36.8667,
+      "lon": 39.0333,
+      "seed": 3004,
+      "keyframes": [
+        {
+          "year": -2200,
+          "name": "HARAN",
+          "subtitle": "Caravan Crossroads of Paddan-Aram",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Genesis 11:31-12:4; 28:10",
+          "historicalNote": "Key trade crossroads where Terah settled, Abram received his call, and Jacob labored for Laban."
+        },
+        {
+          "year": -300,
+          "name": "CARRHAE (HARAN)",
+          "subtitle": "Hellenistic & Roman Frontier Town",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Later known as Carrhae on the Roman-Parthian frontier."
+        }
+      ]
+    },
+    {
+      "id": "susa",
+      "lat": 32.1892,
+      "lon": 48.2578,
+      "seed": 3005,
+      "keyframes": [
+        {
+          "year": -2800,
+          "name": "SUSA",
+          "subtitle": "Elamite Capital",
+          "tier": "Citadel",
+          "culture": "MesopotamianMudbrick",
+          "historicalNote": "Ancient capital of Elam at the foot of the Zagros Mountains."
+        },
+        {
+          "year": -539,
+          "name": "SUSA (SHUSHAN)",
+          "subtitle": "Winter Palace of the Persian Kings",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Esther 1:2; Nehemiah 1:1; Daniel 8:2",
+          "historicalNote": "Royal winter citadel of Darius, Xerxes (Ahasuerus), Queen Esther, and Nehemiah."
+        },
+        {
+          "year": -330,
+          "name": "SUSA",
+          "subtitle": "Seleucid & Parthian City",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Captured by Alexander the Great in 331 BCE."
+        }
+      ]
+    },
+    {
+      "id": "memphis",
+      "lat": 29.8447,
+      "lon": 31.2508,
+      "seed": 3006,
+      "keyframes": [
+        {
+          "year": -3000,
+          "name": "MEMPHIS",
+          "subtitle": "Early Dynastic Capital of Egypt",
+          "tier": "Metropolis",
+          "culture": "EgyptianMonumental",
+          "historicalNote": "Royal capital at the apex of the Nile Delta uniting Upper and Lower Egypt."
+        },
+        {
+          "year": -2560,
+          "name": "MEMPHIS & GIZA",
+          "subtitle": "Great Pyramids of the Old Kingdom",
+          "tier": "Metropolis",
+          "culture": "EgyptianMonumental",
+          "wonder": "GreatPyramids",
+          "scriptureRef": "Genesis 12:10; Isaiah 19:13",
+          "historicalNote": "The Great Pyramid of Khufu stood already ancient when Abraham and Joseph entered Egypt."
+        },
+        {
+          "year": -331,
+          "name": "MEMPHIS & GIZA",
+          "subtitle": "Ancient Pyramids & Nile Metropolis",
+          "tier": "Citadel",
+          "culture": "EgyptianMonumental",
+          "wonder": "GreatPyramids",
+          "historicalNote": "Remained Egypt's traditional ceremonial center beneath Ptolemaic and Roman rule."
+        }
+      ]
+    },
+    {
+      "id": "thebes",
+      "lat": 25.7000,
+      "lon": 32.6500,
+      "seed": 3007,
+      "keyframes": [
+        {
+          "year": -2100,
+          "name": "THEBES (NO-AMON)",
+          "subtitle": "Upper Nile Temple City",
+          "tier": "Citadel",
+          "culture": "EgyptianMonumental",
+          "historicalNote": "Capital of Middle and New Kingdom Egypt; home to Karnak and the Valley of the Kings."
+        },
+        {
+          "year": -1550,
+          "name": "THEBES (NO-AMON)",
+          "subtitle": "Imperial Capital of New Kingdom Egypt",
+          "tier": "Metropolis",
+          "culture": "EgyptianMonumental",
+          "scriptureRef": "Nahum 3:8; Jeremiah 46:25",
+          "historicalNote": "Called No-Amon in the Hebrew prophets; famed for its vast Nile temples."
+        },
+        {
+          "year": -663,
+          "name": "THEBES",
+          "subtitle": "Sacked by Assyria, Ancient Sanctuary",
+          "tier": "Town",
+          "culture": "EgyptianMonumental",
+          "scriptureRef": "Nahum 3:8-10",
+          "historicalNote": "Sacked by Ashurbanipal in 663 BCE, cited by Nahum as a warning to Nineveh."
+        }
+      ]
+    },
+    {
+      "id": "goshen",
+      "lat": 30.7900,
+      "lon": 31.8300,
+      "seed": 3008,
+      "keyframes": [
+        {
+          "year": -1876,
+          "name": "GOSHEN (AVARIS)",
+          "subtitle": "Eastern Nile Delta Pastures",
+          "tier": "Town",
+          "culture": "EgyptianMonumental",
+          "scriptureRef": "Genesis 46:28-47:6",
+          "historicalNote": "Fertile eastern Delta region granted to Jacob's family during Joseph's vizierate."
+        },
+        {
+          "year": -1450,
+          "name": "PI-RAMESSES / GOSHEN",
+          "subtitle": "Store-Cities of the Exodus",
+          "tier": "Citadel",
+          "culture": "EgyptianMonumental",
+          "scriptureRef": "Exodus 1:11; 12:37",
+          "historicalNote": "Starting point of the Israelite departure from Egypt."
+        },
+        {
+          "year": -1000,
+          "name": "TANIS (ZOAN)",
+          "subtitle": "Delta Royal City",
+          "tier": "Town",
+          "culture": "EgyptianMonumental",
+          "scriptureRef": "Psalm 78:12",
+          "historicalNote": "Known in the Psalms as the fields of Zoan."
+        }
+      ]
+    },
+    {
+      "id": "mount_sinai",
+      "lat": 28.5392,
+      "lon": 33.9749,
+      "seed": 3009,
+      "keyframes": [
+        {
+          "year": -1446,
+          "name": "MOUNT SINAI (HOREB)",
+          "subtitle": "Mountain of the Covenant",
+          "tier": "Camp",
+          "culture": "MesopotamianMudbrick",
+          "wonder": "MountSinai",
+          "scriptureRef": "Exodus 19-20; 1 Kings 19:8",
+          "historicalNote": "Granite peak in the Sinai wilderness where Moses received the Ten Commandments and Elijah later fled."
+        }
+      ]
+    },
+    {
+      "id": "jericho",
+      "lat": 31.8711,
+      "lon": 35.4444,
+      "seed": 3010,
+      "keyframes": [
+        {
+          "year": -3000,
+          "name": "JERICHO",
+          "subtitle": "Ancient Oasis City of Palms",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "historicalNote": "One of the oldest walled oasis settlements on earth in the Jordan Valley."
+        },
+        {
+          "year": -1406,
+          "name": "JERICHO",
+          "subtitle": "Fallen Walls of the Jordan Crossing",
+          "tier": "Ruins",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Joshua 6:1-26",
+          "historicalNote": "First Canaanite stronghold taken after Israel crossed the Jordan River."
+        },
+        {
+          "year": -870,
+          "name": "JERICHO",
+          "subtitle": "Rebuilt Jordan Valley Oasis",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "1 Kings 16:34; Luke 19:1-10",
+          "historicalNote": "Later winter palace oasis of Herod and setting of Jesus's encounter with Zacchaeus."
+        }
+      ]
+    },
+    {
+      "id": "hebron",
+      "lat": 31.5247,
+      "lon": 35.1107,
+      "seed": 3011,
+      "keyframes": [
+        {
+          "year": -2100,
+          "name": "HEBRON (MAMRE)",
+          "subtitle": "Oaks of Mamre & Cave of Machpelah",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Genesis 13:18; 23:19",
+          "historicalNote": "Highland home of Abraham, Isaac, and Jacob; burial place of the patriarchs."
+        },
+        {
+          "year": -1010,
+          "name": "HEBRON",
+          "subtitle": "David's First Royal Capital",
+          "tier": "Citadel",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "2 Samuel 2:1-11",
+          "historicalNote": "David reigned as king over Judah in Hebron for seven and a half years before taking Jerusalem."
+        }
+      ]
+    },
+    {
+      "id": "shechem",
+      "lat": 32.2136,
+      "lon": 35.2819,
+      "seed": 3012,
+      "keyframes": [
+        {
+          "year": -2100,
+          "name": "SHECHEM",
+          "subtitle": "Canaanite Highland Pass",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Genesis 12:6; Joshua 24:1",
+          "historicalNote": "Between Mount Ebal and Mount Gerizim; site of Abraham's first altar in Canaan and Joshua's covenant renewal."
+        },
+        {
+          "year": -880,
+          "name": "SAMARIA",
+          "subtitle": "Capital of the Northern Kingdom of Israel",
+          "tier": "Citadel",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "1 Kings 16:24; 2 Kings 17:5-6",
+          "historicalNote": "Fortified hill capital founded by King Omri; fell to Assyria in 722 BCE."
+        },
+        {
+          "year": -722,
+          "name": "SAMARIA",
+          "subtitle": "Assyrian & Later Roman Sebaste",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "John 4:4-26; Acts 8:5",
+          "historicalNote": "Rebuilt by Herod as Sebaste; nearby Sychar was the site of Jacob's Well."
+        }
+      ]
+    },
+    {
+      "id": "jerusalem",
+      "lat": 31.7767,
+      "lon": 35.2345,
+      "seed": 3013,
+      "keyframes": [
+        {
+          "year": -2100,
+          "name": "SALEM (JEBUS)",
+          "subtitle": "Canaanite Hilltop Citadel",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Genesis 14:18",
+          "historicalNote": "City of Melchizedek, king of Salem and priest of God Most High."
+        },
+        {
+          "year": -1003,
+          "name": "JERUSALEM",
+          "subtitle": "City of David",
+          "tier": "Citadel",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "2 Samuel 5:6-10",
+          "historicalNote": "Captured by King David and made the united capital of Israel."
+        },
+        {
+          "year": -960,
+          "name": "JERUSALEM",
+          "subtitle": "Solomon's First Temple",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "wonder": "FirstTemple",
+          "scriptureRef": "1 Kings 6-8",
+          "historicalNote": "King Solomon built the First Temple on Mount Moriah with cedar from Lebanon and bronze pillars Jachin and Boaz."
+        },
+        {
+          "year": -586,
+          "name": "JERUSALEM",
+          "subtitle": "Destroyed by Babylon — The Exile",
+          "tier": "Ruins",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "2 Kings 25:8-10; Lamentations 1:1",
+          "historicalNote": "Nebuchadnezzar II burned the First Temple and walls in 586 BCE, carrying Judah into exile."
+        },
+        {
+          "year": -516,
+          "name": "JERUSALEM",
+          "subtitle": "Rebuilt Second Temple",
+          "tier": "Citadel",
+          "culture": "MesopotamianMudbrick",
+          "wonder": "SecondTemple",
+          "scriptureRef": "Ezra 6:15; Nehemiah 6:15",
+          "historicalNote": "The Second Temple was dedicated under Zerubbabel (516 BCE) and the walls restored under Nehemiah (445 BCE)."
+        },
+        {
+          "year": -19,
+          "name": "JERUSALEM",
+          "subtitle": "Herod's Second Temple — Gospel Era",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "wonder": "SecondTemple",
+          "scriptureRef": "Matthew 21-28; Acts 1-2",
+          "historicalNote": "Monumentally expanded by Herod the Great; focal point of Jesus's ministry, crucifixion, resurrection, and Pentecost."
+        },
+        {
+          "year": 70,
+          "name": "JERUSALEM",
+          "subtitle": "Ruins of the Temple (70 CE)",
+          "tier": "Ruins",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Luke 21:5-24",
+          "historicalNote": "Besieged and destroyed by Titus's Roman legions in 70 CE."
+        }
+      ]
+    },
+    {
+      "id": "bethlehem",
+      "lat": 31.7054,
+      "lon": 35.2024,
+      "seed": 3014,
+      "keyframes": [
+        {
+          "year": -1100,
+          "name": "BETHLEHEM",
+          "subtitle": "House of Bread — Town of Ruth & David",
+          "tier": "Hamlet",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Ruth 1:19; 1 Samuel 16:1; Micah 5:2",
+          "historicalNote": "Judean hill village south of Jerusalem; birthplace of King David."
+        },
+        {
+          "year": -6,
+          "name": "BETHLEHEM",
+          "subtitle": "Birthplace of Jesus",
+          "tier": "Hamlet",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Matthew 2:1; Luke 2:4-16",
+          "historicalNote": "City of David where Mary and Joseph traveled for the Roman census."
+        }
+      ]
+    },
+    {
+      "id": "nazareth",
+      "lat": 32.6996,
+      "lon": 35.3035,
+      "seed": 3015,
+      "keyframes": [
+        {
+          "year": -100,
+          "name": "NAZARETH",
+          "subtitle": "Galilean Hill Village",
+          "tier": "Hamlet",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Luke 1:26; 2:39-51; 4:16",
+          "historicalNote": "Small Galilean village overlooking the Jezreel Valley where Jesus grew up."
+        }
+      ]
+    },
+    {
+      "id": "capernaum",
+      "lat": 32.8803,
+      "lon": 35.5750,
+      "seed": 3016,
+      "keyframes": [
+        {
+          "year": -150,
+          "name": "CAPERNAUM",
+          "subtitle": "Sea of Galilee Fishing Village",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Matthew 4:13; Mark 2:1",
+          "historicalNote": "Base of Jesus's Galilean ministry along the northern shore of the Sea of Galilee."
+        }
+      ]
+    },
+    {
+      "id": "caesarea",
+      "lat": 32.5000,
+      "lon": 34.8900,
+      "seed": 3017,
+      "keyframes": [
+        {
+          "year": -10,
+          "name": "CAESAREA MARITIMA",
+          "subtitle": "Herod's Deep-Water Harbor & Roman Seat",
+          "tier": "Citadel",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Acts 10:1; 23:23-26:32",
+          "historicalNote": "Roman provincial capital of Judea; home of Cornelius and site of Paul's two-year imprisonment before sailing to Rome."
+        }
+      ]
+    },
+    {
+      "id": "tyre",
+      "lat": 33.2705,
+      "lon": 35.2038,
+      "seed": 3018,
+      "keyframes": [
+        {
+          "year": -2750,
+          "name": "TYRE",
+          "subtitle": "Phoenician Island Port",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "historicalNote": "Ancient Phoenician harbor famed for Tyrian purple dye and cedar exports."
+        },
+        {
+          "year": -1000,
+          "name": "TYRE",
+          "subtitle": "Maritime Capital of King Hiram",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "1 Kings 5:1-12; Ezekiel 27",
+          "historicalNote": "King Hiram supplied cedar and master craftsmen for Solomon's Temple; founded Carthage."
+        },
+        {
+          "year": -332,
+          "name": "TYRE",
+          "subtitle": "Hellenistic & Roman Coastal Port",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Mark 7:24; Acts 21:3-7",
+          "historicalNote": "Connected to the mainland by Alexander's causeway in 332 BCE."
+        }
+      ]
+    },
+    {
+      "id": "damascus",
+      "lat": 33.5138,
+      "lon": 36.2765,
+      "seed": 3019,
+      "keyframes": [
+        {
+          "year": -2500,
+          "name": "DAMASCUS",
+          "subtitle": "Ancient Oasis of Aram",
+          "tier": "Town",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "Genesis 14:15; 15:2",
+          "historicalNote": "One of the oldest continuously inhabited cities, anchoring the caravan route between Canaan and Mesopotamia."
+        },
+        {
+          "year": -950,
+          "name": "DAMASCUS",
+          "subtitle": "Capital of Aram-Damascus",
+          "tier": "Citadel",
+          "culture": "MesopotamianMudbrick",
+          "scriptureRef": "2 Kings 5:1-12",
+          "historicalNote": "Rival and neighbor of the northern kingdom of Israel."
+        },
+        {
+          "year": -64,
+          "name": "DAMASCUS",
+          "subtitle": "Decapolis & Roman Syrian Hub",
+          "tier": "Citadel",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Acts 9:1-25",
+          "historicalNote": "Destination of Saul of Tarsus on the road where he encountered the risen Christ."
+        }
+      ]
+    },
+    {
+      "id": "antioch",
+      "lat": 36.2021,
+      "lon": 36.1606,
+      "seed": 3020,
+      "keyframes": [
+        {
+          "year": -300,
+          "name": "ANTIOCH ON THE ORONTES",
+          "subtitle": "Seleucid Royal Metropolis",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Founded by Seleucus I; third-largest city of the Roman Empire."
+        },
+        {
+          "year": 40,
+          "name": "ANTIOCH",
+          "subtitle": "First Missionary Hub of the Church",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Acts 11:26; 13:1-3",
+          "historicalNote": "Where disciples were first called Christians and from which Paul and Barnabas launched their missionary journeys."
+        }
+      ]
+    },
+    {
+      "id": "tarsus",
+      "lat": 36.9165,
+      "lon": 34.8952,
+      "seed": 3021,
+      "keyframes": [
+        {
+          "year": -600,
+          "name": "TARSUS",
+          "subtitle": "Cilician Gates Trade City",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Prosperous university and textile city guarding the Taurus mountain pass."
+        },
+        {
+          "year": 1,
+          "name": "TARSUS",
+          "subtitle": "Birthplace of the Apostle Paul",
+          "tier": "Citadel",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Acts 21:39; 22:3",
+          "historicalNote": "Roman free city in Cilicia; hometown of Saul / Paul."
+        }
+      ]
+    },
+    {
+      "id": "ephesus",
+      "lat": 37.9411,
+      "lon": 27.3419,
+      "seed": 3022,
+      "keyframes": [
+        {
+          "year": -550,
+          "name": "EPHESUS",
+          "subtitle": "Ionian Port & Temple of Artemis",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "wonder": "TempleOfArtemis",
+          "historicalNote": "Home to the Temple of Artemis, one of the Seven Wonders of the Ancient World."
+        },
+        {
+          "year": 52,
+          "name": "EPHESUS",
+          "subtitle": "Capital of Roman Asia & Temple of Artemis",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "wonder": "TempleOfArtemis",
+          "scriptureRef": "Acts 19:1-41; Ephesians; Revelation 2:1",
+          "historicalNote": "Paul ministered here for nearly three years; addressed in Ephesians and Revelation."
+        }
+      ]
+    },
+    {
+      "id": "patmos",
+      "lat": 37.3167,
+      "lon": 26.5500,
+      "seed": 3023,
+      "keyframes": [
+        {
+          "year": 81,
+          "name": "PATMOS",
+          "subtitle": "Aegean Island of Exile",
+          "tier": "Hamlet",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Revelation 1:9",
+          "historicalNote": "Small rocky Aegean island where the Apostle John received the Book of Revelation (~95 CE)."
+        }
+      ]
+    },
+    {
+      "id": "alexandria",
+      "lat": 31.2001,
+      "lon": 29.9187,
+      "seed": 3024,
+      "keyframes": [
+        {
+          "year": -331,
+          "name": "ALEXANDRIA",
+          "subtitle": "Hellenistic Port Founded by Alexander",
+          "tier": "Citadel",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Founded in 331 BCE; swiftly became the intellectual capital of the Mediterranean."
+        },
+        {
+          "year": -280,
+          "name": "ALEXANDRIA",
+          "subtitle": "Pharos Lighthouse, Library & Septuagint",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "wonder": "LighthouseAlex",
+          "scriptureRef": "Acts 18:24 (Apollos)",
+          "historicalNote": "Site of the Pharos Lighthouse, the Great Library, and the Greek Septuagint translation of the Hebrew Scriptures."
+        }
+      ]
+    },
+    {
+      "id": "athens",
+      "lat": 37.9838,
+      "lon": 23.7275,
+      "seed": 3025,
+      "keyframes": [
+        {
+          "year": -1400,
+          "name": "ATHENS",
+          "subtitle": "Mycenaean Acropolis",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Bronze Age fortress atop the Acropolis."
+        },
+        {
+          "year": -447,
+          "name": "ATHENS",
+          "subtitle": "Classical Polis & Parthenon",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "wonder": "Parthenon",
+          "scriptureRef": "Acts 17:16-34",
+          "historicalNote": "Cradle of classical philosophy; Paul addressed the Areopagus beneath the Parthenon (~51 CE)."
+        }
+      ]
+    },
+    {
+      "id": "corinth",
+      "lat": 37.9061,
+      "lon": 22.8802,
+      "seed": 3026,
+      "keyframes": [
+        {
+          "year": -700,
+          "name": "CORINTH",
+          "subtitle": "Isthmus Maritime Crossroads",
+          "tier": "Citadel",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Wealthy Greek trading polis bridging the Aegean and Ionian seas."
+        },
+        {
+          "year": -44,
+          "name": "CORINTH",
+          "subtitle": "Roman Capital of Achaia",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Acts 18:1-18; 1 & 2 Corinthians",
+          "historicalNote": "Rebuilt by Julius Caesar; Paul lived and worked here with Aquila and Priscilla for 18 months."
+        }
+      ]
+    },
+    {
+      "id": "rome",
+      "lat": 41.9028,
+      "lon": 12.4964,
+      "seed": 3027,
+      "keyframes": [
+        {
+          "year": -753,
+          "name": "ROMA",
+          "subtitle": "Latin Settlement on the Tiber",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Traditional founding of Rome on the Palatine Hill."
+        },
+        {
+          "year": -27,
+          "name": "ROMA",
+          "subtitle": "Imperial Capital of Caesar Augustus",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "scriptureRef": "Luke 2:1; Acts 28:14-31; Romans",
+          "historicalNote": "Seat of the Roman Empire; destination of Paul's appeal to Caesar."
+        },
+        {
+          "year": 80,
+          "name": "ROMA",
+          "subtitle": "Eternal City & Flavian Colosseum",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "wonder": "Colosseum",
+          "historicalNote": "The Colosseum was inaugurated in 80 CE, financed in part from the spoils of the 70 CE Judean War."
+        }
+      ]
+    },
+    {
+      "id": "pompeii",
+      "lat": 40.7462,
+      "lon": 14.4989,
+      "seed": 3028,
+      "keyframes": [
+        {
+          "year": -400,
+          "name": "POMPEII",
+          "subtitle": "Campanian Bay City",
+          "tier": "Town",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Prosperous Roman resort town near Puteoli, where Paul landed in Italy (Acts 28:13)."
+        },
+        {
+          "year": 79,
+          "name": "POMPEII",
+          "subtitle": "Buried by Mount Vesuvius (79 CE)",
+          "tier": "Ruins",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Entombed under volcanic ash in October 79 CE, preserving everyday 1st-century Roman life."
+        }
+      ]
+    },
+    {
+      "id": "carthage",
+      "lat": 36.8529,
+      "lon": 10.3233,
+      "seed": 3029,
+      "keyframes": [
+        {
+          "year": -814,
+          "name": "QART-HADASHT (CARTHAGE)",
+          "subtitle": "Phoenician Colony of Tyre & Great Cothon",
+          "tier": "Metropolis",
+          "culture": "MesopotamianMudbrick",
+          "wonder": "CothonCarthage",
+          "historicalNote": "Founded by Phoenician colonists from Tyre; rivaled Rome across the Punic Wars."
+        },
+        {
+          "year": -146,
+          "name": "RUINS OF CARTHAGE",
+          "subtitle": "Destroyed in the Third Punic War",
+          "tier": "Ruins",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Razed by Rome in 146 BCE and later refounded as a Roman colony."
+        },
+        {
+          "year": -29,
+          "name": "CARTHAGO",
+          "subtitle": "Roman Proconsular Metropolis",
+          "tier": "Metropolis",
+          "culture": "GrecoRomanClassical",
+          "historicalNote": "Rebuilt under Augustus into a major center of early North African Christianity."
+        }
+      ]
+    },
+    {
+      "id": "mohenjo_daro",
+      "lat": 27.3242,
+      "lon": 68.1358,
+      "seed": 3101,
+      "keyframes": [
+        {
+          "year": -2600,
+          "name": "MOHENJO-DARO",
+          "subtitle": "Indus Valley Planned Brick Metropolis",
+          "tier": "Metropolis",
+          "culture": "SouthAsianTemple",
+          "historicalNote": "Iconic Bronze Age Indus city with grid streets, the Great Bath, and covered drainage contemporaneous with Old Kingdom Egypt and Ur."
+        },
+        {
+          "year": -1900,
+          "name": "RUINS OF MOHENJO-DARO",
+          "subtitle": "Abandoned Indus Mound",
+          "tier": "Ruins",
+          "culture": "SouthAsianTemple",
+          "historicalNote": "Gradually abandoned as Indus river courses and monsoon patterns shifted."
+        }
+      ]
+    },
+    {
+      "id": "harappa",
+      "lat": 30.6313,
+      "lon": 72.8640,
+      "seed": 3102,
+      "keyframes": [
+        {
+          "year": -2600,
+          "name": "HARAPPA",
+          "subtitle": "Indus Valley Trade Center",
+          "tier": "Metropolis",
+          "culture": "SouthAsianTemple",
+          "historicalNote": "Major Indus civilization hub on the Ravi River trading lapis lazuli, carnelian, and seals across Mesopotamia."
+        },
+        {
+          "year": -1900,
+          "name": "RUINS OF HARAPPA",
+          "subtitle": "Late Harappan Citadel Mound",
+          "tier": "Ruins",
+          "culture": "SouthAsianTemple",
+          "historicalNote": "Declined at the end of the Mature Harappan phase."
+        }
+      ]
+    },
+    {
+      "id": "stonehenge",
+      "lat": 51.1789,
+      "lon": -1.8262,
+      "seed": 3103,
+      "keyframes": [
+        {
+          "year": -2500,
+          "name": "STONEHENGE",
+          "subtitle": "Neolithic Sarsen Megalithic Circle",
+          "tier": "Citadel",
+          "culture": "PrehistoricMegalith",
+          "wonder": "Stonehenge",
+          "historicalNote": "Monumental solstice-aligned stone circle raised on Salisbury Plain in Britain contemporaneous with the Great Pyramids."
+        }
+      ]
+    },
+    {
+      "id": "anyang",
+      "lat": 36.1200,
+      "lon": 114.3200,
+      "seed": 3104,
+      "keyframes": [
+        {
+          "year": -1600,
+          "name": "ANYANG (YIN)",
+          "subtitle": "Shang Dynasty Capital & Oracle Bones",
+          "tier": "Metropolis",
+          "culture": "EastAsianPagoda",
+          "historicalNote": "Royal capital of the Shang Dynasty on the North China Plain; birthplace of the earliest surviving Chinese script on oracle bones."
+        },
+        {
+          "year": -1046,
+          "name": "YINXU (RUINS OF YIN)",
+          "subtitle": "Fallen Shang Royal Precinct",
+          "tier": "Ruins",
+          "culture": "EastAsianPagoda",
+          "historicalNote": "Abandoned after the Zhou conquest at the Battle of Muye."
+        }
+      ]
+    },
+    {
+      "id": "la_venta",
+      "lat": 18.1033,
+      "lon": -94.0394,
+      "seed": 3105,
+      "keyframes": [
+        {
+          "year": -1200,
+          "name": "LA VENTA (OLMEC)",
+          "subtitle": "Mesoamerican Ceremonial Center",
+          "tier": "Citadel",
+          "culture": "MesoamericanPyramid",
+          "historicalNote": "Heartland of the Olmec civilization along the Gulf Coast of Mexico, famed for colossal basalt heads and early Mesoamerican pyramids."
+        },
+        {
+          "year": -400,
+          "name": "RUINS OF LA VENTA",
+          "subtitle": "Ancient Olmec Mound",
+          "tier": "Ruins",
+          "culture": "MesoamericanPyramid",
+          "historicalNote": "Abandoned around 400 BCE as later Maya and Zapotec centers rose."
+        }
+      ]
+    },
+    {
+      "id": "qufu",
+      "lat": 35.5968,
+      "lon": 116.9911,
+      "seed": 3106,
+      "keyframes": [
+        {
+          "year": -600,
+          "name": "QUFU (STATE OF LU)",
+          "subtitle": "Home of Confucius (Spring & Autumn)",
+          "tier": "Town",
+          "culture": "EastAsianPagoda",
+          "historicalNote": "Capital of the State of Lu where Confucius taught during the era of the Jewish return from Babylon and Classical Greece."
+        }
+      ]
+    },
+    {
+      "id": "pataliputra",
+      "lat": 25.5941,
+      "lon": 85.1376,
+      "seed": 3107,
+      "keyframes": [
+        {
+          "year": -322,
+          "name": "PATALIPUTRA",
+          "subtitle": "Imperial Capital of the Maurya Empire",
+          "tier": "Metropolis",
+          "culture": "SouthAsianTemple",
+          "historicalNote": "Seat of Chandragupta Maurya and Emperor Ashoka at the confluence of the Ganges and Son rivers."
+        },
+        {
+          "year": -185,
+          "name": "PATALIPUTRA",
+          "subtitle": "Ganges Metropolis",
+          "tier": "Town",
+          "culture": "SouthAsianTemple",
+          "historicalNote": "Remained a prominent Gangetic center under the Shunga and later dynasties."
+        }
+      ]
+    },
+    {
+      "id": "changan",
+      "lat": 34.2658,
+      "lon": 108.9541,
+      "seed": 3108,
+      "keyframes": [
+        {
+          "year": -221,
+          "name": "XIANYANG / CHANG'AN",
+          "subtitle": "Qin & Han Imperial Capital (Silk Road)",
+          "tier": "Metropolis",
+          "culture": "EastAsianPagoda",
+          "wonder": "GreatWall",
+          "historicalNote": "Eastern terminus of the Silk Road under Qin Shi Huang and the Han Dynasty, contemporaneous with Late Republic & Imperial Rome."
+        }
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "abraham_journey",
+      "name": "Abraham's Journey (Ur to Canaan & Egypt)",
+      "from": "ur",
+      "to": "goshen",
+      "waypoints": ["ur", "babylon", "haran", "damascus", "shechem", "hebron", "goshen"],
+      "startYear": -2150,
+      "endYear": -1800,
+      "isMaritime": false,
+      "isRoyalHighway": true,
+      "isJourney": true,
+      "scriptureRef": "Genesis 11:31-12:10",
+      "historicalNote": "Abram followed the Fertile Crescent arc from Ur up the Euphrates to Haran, then south into Canaan and briefly into Egypt."
+    },
+    {
+      "id": "exodus_route",
+      "name": "The Exodus (Goshen to Sinai & Jericho)",
+      "from": "goshen",
+      "to": "jericho",
+      "waypoints": ["goshen", "mount_sinai", "jericho"],
+      "startYear": -1500,
+      "endYear": -1350,
+      "isMaritime": false,
+      "isRoyalHighway": true,
+      "isJourney": true,
+      "scriptureRef": "Exodus 12-40; Numbers 33; Joshua 3-6",
+      "historicalNote": "Israel departed the eastern Nile Delta, encamped at Mount Sinai to receive the Law, and entered Canaan across the Jordan at Jericho."
+    },
+    {
+      "id": "via_maris",
+      "name": "Via Maris (Way of the Sea)",
+      "from": "memphis",
+      "to": "damascus",
+      "waypoints": ["memphis", "goshen", "jerusalem", "damascus"],
+      "startYear": -2500,
+      "endYear": 200,
+      "isMaritime": false,
+      "isRoyalHighway": true,
+      "isJourney": false,
+      "scriptureRef": "Isaiah 9:1",
+      "historicalNote": "The premier international trunk highway linking Egypt, Canaan, and Syria."
+    },
+    {
+      "id": "phoenician_trade",
+      "name": "Phoenician Maritime Trade",
+      "from": "tyre",
+      "to": "carthage",
+      "startYear": -1000,
+      "endYear": -146,
+      "isMaritime": true,
+      "isRoyalHighway": false,
+      "isJourney": false,
+      "scriptureRef": "1 Kings 10:22; Ezekiel 27",
+      "historicalNote": "Phoenician merchant fleets from Tyre and Sidon linked the Levant to Carthage and Tartessos."
+    },
+    {
+      "id": "persian_royal_road",
+      "name": "Persian Royal Road",
+      "from": "susa",
+      "to": "ephesus",
+      "waypoints": ["susa", "babylon", "nineveh", "haran", "tarsus", "ephesus"],
+      "startYear": -539,
+      "endYear": -330,
+      "isMaritime": false,
+      "isRoyalHighway": true,
+      "isJourney": false,
+      "scriptureRef": "Esther 8:10",
+      "historicalNote": "Imperial courier highway built by Darius I connecting Susa to Sardis and Ephesus."
+    },
+    {
+      "id": "paul_missionary_land",
+      "name": "Paul's Missionary Journeys (Anatolia & Greece)",
+      "from": "antioch",
+      "to": "corinth",
+      "waypoints": ["antioch", "tarsus", "ephesus", "athens", "corinth"],
+      "startYear": 45,
+      "endYear": 70,
+      "isMaritime": false,
+      "isRoyalHighway": true,
+      "isJourney": true,
+      "scriptureRef": "Acts 13-20",
+      "historicalNote": "Overland and coastal routes of the Apostle Paul across Galatia, Roman Asia, Macedonia, and Achaia."
+    },
+    {
+      "id": "paul_voyage_rome",
+      "name": "Paul's Voyage to Rome",
+      "from": "caesarea",
+      "to": "rome",
+      "waypoints": ["caesarea", "ephesus", "corinth", "pompeii", "rome"],
+      "startYear": 55,
+      "endYear": 75,
+      "isMaritime": true,
+      "isRoyalHighway": false,
+      "isJourney": true,
+      "scriptureRef": "Acts 27-28",
+      "historicalNote": "Maritime journey carrying Paul from Caesarea across the Mediterranean to Puteoli and Rome."
+    },
+    {
+      "id": "roman_grain_fleet",
+      "name": "Alexandria-Rome Imperial Grain Lane",
+      "from": "alexandria",
+      "to": "rome",
+      "startYear": -30,
+      "endYear": 300,
+      "isMaritime": true,
+      "isRoyalHighway": false,
+      "isJourney": false,
+      "scriptureRef": "Acts 27:6",
+      "historicalNote": "Massive Alexandrian grain freighters supplied Rome—Paul himself sailed aboard one in Acts 27."
+    },
+    {
+      "id": "silk_road",
+      "name": "The Silk Road (Chang'an to Antioch)",
+      "from": "changan",
+      "to": "antioch",
+      "waypoints": ["changan", "susa", "babylon", "antioch"],
+      "startYear": -138,
+      "endYear": 400,
+      "isMaritime": false,
+      "isRoyalHighway": true,
+      "isJourney": false,
+      "historicalNote": "Transcontinental caravan network opened under Han Emperor Wu, linking China, Central Asia, Persia, and the Roman Mediterranean."
+    }
+  ],
+  "empires": [
+    {
+      "id": "old_kingdom_egypt",
+      "displayName": "OLD KINGDOM EGYPT",
+      "startYear": -3000,
+      "endYear": -2180,
+      "defaultCulture": "EgyptianMonumental",
+      "bannerColorRGBA": "C89B3CFF",
+      "bannerAnchor": { "lat": 27.5, "lon": 31.2 },
+      "boundaryPolygon": [
+        { "lat": 31.6, "lon": 29.2 },
+        { "lat": 31.5, "lon": 32.6 },
+        { "lat": 29.2, "lon": 33.4 },
+        { "lat": 23.0, "lon": 34.0 },
+        { "lat": 22.0, "lon": 31.0 },
+        { "lat": 26.5, "lon": 29.2 }
+      ]
+    },
+    {
+      "id": "sumer_akkad",
+      "displayName": "SUMER & AKKAD",
+      "startYear": -2900,
+      "endYear": -1950,
+      "defaultCulture": "MesopotamianMudbrick",
+      "bannerColorRGBA": "9A6B3BFF",
+      "bannerAnchor": { "lat": 32.8, "lon": 44.5 },
+      "boundaryPolygon": [
+        { "lat": 36.2, "lon": 40.5 },
+        { "lat": 36.8, "lon": 44.5 },
+        { "lat": 33.5, "lon": 47.8 },
+        { "lat": 30.0, "lon": 47.8 },
+        { "lat": 30.2, "lon": 44.2 },
+        { "lat": 33.5, "lon": 41.0 }
+      ]
+    },
+    {
+      "id": "new_kingdom_egypt",
+      "displayName": "NEW KINGDOM EGYPT",
+      "startYear": -1550,
+      "endYear": -1070,
+      "defaultCulture": "EgyptianMonumental",
+      "bannerColorRGBA": "D4A43EFF",
+      "bannerAnchor": { "lat": 28.0, "lon": 32.0 },
+      "boundaryPolygon": [
+        { "lat": 33.4, "lon": 35.0 },
+        { "lat": 33.2, "lon": 36.2 },
+        { "lat": 29.2, "lon": 35.0 },
+        { "lat": 21.5, "lon": 34.5 },
+        { "lat": 21.0, "lon": 30.5 },
+        { "lat": 31.2, "lon": 28.5 }
+      ]
+    },
+    {
+      "id": "united_monarchy_israel",
+      "displayName": "KINGDOM OF ISRAEL",
+      "startYear": -1050,
+      "endYear": -930,
+      "defaultCulture": "MesopotamianMudbrick",
+      "bannerColorRGBA": "36689EFF",
+      "bannerAnchor": { "lat": 32.2, "lon": 35.4 },
+      "boundaryPolygon": [
+        { "lat": 34.2, "lon": 35.2 },
+        { "lat": 34.4, "lon": 37.2 },
+        { "lat": 31.2, "lon": 36.4 },
+        { "lat": 29.6, "lon": 35.0 },
+        { "lat": 31.2, "lon": 34.2 },
+        { "lat": 33.0, "lon": 34.9 }
+      ]
+    },
+    {
+      "id": "neo_assyrian_empire",
+      "displayName": "ASSYRIAN EMPIRE",
+      "startYear": -911,
+      "endYear": -609,
+      "defaultCulture": "MesopotamianMudbrick",
+      "bannerColorRGBA": "8A3A2EFF",
+      "bannerAnchor": { "lat": 35.8, "lon": 41.5 },
+      "boundaryPolygon": [
+        { "lat": 38.2, "lon": 35.0 },
+        { "lat": 38.5, "lon": 45.8 },
+        { "lat": 33.0, "lon": 48.0 },
+        { "lat": 29.8, "lon": 47.0 },
+        { "lat": 31.0, "lon": 34.4 },
+        { "lat": 35.5, "lon": 35.2 }
+      ]
+    },
+    {
+      "id": "neo_babylonian_empire",
+      "displayName": "BABYLONIAN EMPIRE",
+      "startYear": -626,
+      "endYear": -539,
+      "defaultCulture": "MesopotamianMudbrick",
+      "bannerColorRGBA": "2C5C9EFF",
+      "bannerAnchor": { "lat": 33.4, "lon": 42.0 },
+      "boundaryPolygon": [
+        { "lat": 37.5, "lon": 35.2 },
+        { "lat": 37.2, "lon": 45.2 },
+        { "lat": 30.2, "lon": 48.2 },
+        { "lat": 29.5, "lon": 39.0 },
+        { "lat": 30.8, "lon": 34.2 },
+        { "lat": 35.2, "lon": 35.0 }
+      ]
+    },
+    {
+      "id": "persian_empire",
+      "displayName": "PERSIAN EMPIRE",
+      "startYear": -539,
+      "endYear": -330,
+      "defaultCulture": "MesopotamianMudbrick",
+      "bannerColorRGBA": "3E7A62FF",
+      "bannerAnchor": { "lat": 33.5, "lon": 45.0 },
+      "boundaryPolygon": [
+        { "lat": 41.0, "lon": 26.5 },
+        { "lat": 41.2, "lon": 49.0 },
+        { "lat": 36.5, "lon": 55.0 },
+        { "lat": 27.0, "lon": 55.0 },
+        { "lat": 28.5, "lon": 34.0 },
+        { "lat": 24.0, "lon": 33.0 },
+        { "lat": 24.0, "lon": 29.5 },
+        { "lat": 31.5, "lon": 28.0 },
+        { "lat": 36.5, "lon": 27.0 }
+      ]
+    },
+    {
+      "id": "hellenistic_east",
+      "displayName": "HELLENISTIC REALMS",
+      "startYear": -323,
+      "endYear": -63,
+      "defaultCulture": "GrecoRomanClassical",
+      "bannerColorRGBA": "6B4E9EFF",
+      "bannerAnchor": { "lat": 35.5, "lon": 35.0 },
+      "boundaryPolygon": [
+        { "lat": 41.2, "lon": 21.0 },
+        { "lat": 41.0, "lon": 44.0 },
+        { "lat": 32.0, "lon": 50.0 },
+        { "lat": 29.5, "lon": 45.0 },
+        { "lat": 24.0, "lon": 33.0 },
+        { "lat": 24.0, "lon": 29.0 },
+        { "lat": 32.0, "lon": 24.0 },
+        { "lat": 37.5, "lon": 21.0 }
+      ]
+    },
+    {
+      "id": "roman_empire",
+      "displayName": "IMPERIUM ROMANUM",
+      "startYear": -63,
+      "endYear": 395,
+      "defaultCulture": "GrecoRomanClassical",
+      "bannerColorRGBA": "9A2E2EFF",
+      "bannerAnchor": { "lat": 41.0, "lon": 16.5 },
+      "boundaryPolygon": [
+        { "lat": 45.8, "lon": -8.5 },
+        { "lat": 47.0, "lon": 14.0 },
+        { "lat": 44.0, "lon": 28.5 },
+        { "lat": 41.5, "lon": 41.0 },
+        { "lat": 35.5, "lon": 39.0 },
+        { "lat": 29.8, "lon": 35.5 },
+        { "lat": 24.0, "lon": 33.0 },
+        { "lat": 24.0, "lon": 29.0 },
+        { "lat": 32.5, "lon": 12.0 },
+        { "lat": 35.5, "lon": -5.5 }
+      ]
+    },
+    {
+      "id": "shang_dynasty",
+      "displayName": "SHANG DYNASTY",
+      "startYear": -1600,
+      "endYear": -1046,
+      "defaultCulture": "EastAsianPagoda",
+      "bannerColorRGBA": "B8832EFF",
+      "bannerAnchor": { "lat": 35.5, "lon": 114.5 },
+      "boundaryPolygon": [
+        { "lat": 39.5, "lon": 109.0 },
+        { "lat": 39.0, "lon": 119.5 },
+        { "lat": 32.0, "lon": 119.0 },
+        { "lat": 32.5, "lon": 109.5 }
+      ]
+    },
+    {
+      "id": "maurya_empire",
+      "displayName": "MAURYA EMPIRE",
+      "startYear": -322,
+      "endYear": -185,
+      "defaultCulture": "SouthAsianTemple",
+      "bannerColorRGBA": "C26A2EFF",
+      "bannerAnchor": { "lat": 24.5, "lon": 79.0 },
+      "boundaryPolygon": [
+        { "lat": 34.0, "lon": 67.0 },
+        { "lat": 30.0, "lon": 88.0 },
+        { "lat": 21.5, "lon": 88.5 },
+        { "lat": 14.0, "lon": 77.5 },
+        { "lat": 22.5, "lon": 68.5 }
+      ]
+    },
+    {
+      "id": "han_empire",
+      "displayName": "HAN EMPIRE",
+      "startYear": -202,
+      "endYear": 220,
+      "defaultCulture": "EastAsianPagoda",
+      "bannerColorRGBA": "9E3838FF",
+      "bannerAnchor": { "lat": 34.0, "lon": 111.0 },
+      "boundaryPolygon": [
+        { "lat": 41.5, "lon": 95.0 },
+        { "lat": 41.0, "lon": 122.0 },
+        { "lat": 23.0, "lon": 117.0 },
+        { "lat": 23.5, "lon": 103.0 },
+        { "lat": 34.5, "lon": 98.0 }
+      ]
+    }
+  ],
+  "mutations": [
+    {
+      "id": "vesuvius_79ce",
+      "description": "Eruption of Mount Vesuvius buries Pompeii and Herculaneum",
+      "triggerYear": 79,
+      "op": "VolcanicBlight",
+      "center": { "lat": 40.7462, "lon": 14.4989 },
+      "radiusKm": 32.0
+    }
+  ],
+  "events": [
+    {
+      "id": "ev_sumer_egypt_dawn",
+      "year": -3000,
+      "endYear": -2600,
+      "title": "Dawn of Writing in Sumer & Egypt",
+      "region": "Mesopotamia & Nile",
+      "lat": 30.9625,
+      "lon": 46.1031,
+      "poiId": "ur",
+      "summary": "Cuneiform in Sumer and hieroglyphs in Early Dynastic Egypt emerge along the Euphrates and Nile.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_world_indus",
+      "year": -2600,
+      "endYear": -1900,
+      "title": "Indus Valley Civilization (Harappa & Mohenjo-daro)",
+      "region": "South Asia (Global)",
+      "lat": 27.3242,
+      "lon": 68.1358,
+      "poiId": "mohenjo_daro",
+      "summary": "Planned brick cities, drainage systems, and Indus trade seals flourish contemporaneously with Old Kingdom Egypt and Ur.",
+      "isWorldwide": true
+    },
+    {
+      "id": "ev_great_pyramids",
+      "year": -2560,
+      "title": "Great Pyramid of Giza Completed",
+      "region": "Egypt",
+      "lat": 29.8447,
+      "lon": 31.2508,
+      "poiId": "memphis",
+      "summary": "Pharaoh Khufu completes the Great Pyramid on the Giza plateau near Memphis.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_world_stonehenge",
+      "year": -2500,
+      "endYear": -2200,
+      "title": "Stonehenge Sarsen Circle Erected",
+      "region": "Britain (Global)",
+      "lat": 51.1789,
+      "lon": -1.8262,
+      "poiId": "stonehenge",
+      "summary": "Monumental megalithic stone circle raised on Salisbury Plain in Britain.",
+      "isWorldwide": true
+    },
+    {
+      "id": "ev_abraham_call",
+      "year": -2091,
+      "endYear": -1990,
+      "title": "Call of Abraham: Ur to Haran & Canaan",
+      "region": "Fertile Crescent",
+      "lat": 36.8667,
+      "lon": 39.0333,
+      "poiId": "haran",
+      "scriptureRef": "Genesis 11:31-12:9",
+      "summary": "Abram departs Ur and Haran, traveling to Shechem, Bethel, Hebron, and Egypt.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_jacob_goshen",
+      "year": -1876,
+      "endYear": -1800,
+      "title": "Joseph & Israel Settle in Goshen",
+      "region": "Nile Delta",
+      "lat": 30.7900,
+      "lon": 31.8300,
+      "poiId": "goshen",
+      "scriptureRef": "Genesis 46-47",
+      "summary": "Jacob's family enters Egypt during the famine and settles in the fertile eastern Delta of Goshen.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_world_shang",
+      "year": -1600,
+      "endYear": -1046,
+      "title": "Shang Dynasty & Oracle Bone Script",
+      "region": "China (Global)",
+      "lat": 36.1200,
+      "lon": 114.3200,
+      "poiId": "anyang",
+      "summary": "Bronze metallurgy and the earliest Chinese writing flourish at Anyang along the Yellow River.",
+      "isWorldwide": true
+    },
+    {
+      "id": "ev_exodus_sinai",
+      "year": -1446,
+      "endYear": -1406,
+      "title": "The Exodus & Covenant at Mount Sinai",
+      "region": "Egypt & Sinai",
+      "lat": 28.5392,
+      "lon": 33.9749,
+      "poiId": "mount_sinai",
+      "scriptureRef": "Exodus 12-20",
+      "summary": "Israel departs Egypt under Moses and receives the Law at Mount Sinai before entering Canaan at Jericho.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_fall_of_jericho",
+      "year": -1406,
+      "title": "Crossing the Jordan & Fall of Jericho",
+      "region": "Canaan",
+      "lat": 31.8711,
+      "lon": 35.4444,
+      "poiId": "jericho",
+      "scriptureRef": "Joshua 3-6",
+      "summary": "Joshua leads Israel across the Jordan River and captures the walled oasis city of Jericho.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_world_olmec",
+      "year": -1200,
+      "endYear": -400,
+      "title": "Olmec Civilization (San Lorenzo & La Venta)",
+      "region": "Mesoamerica (Global)",
+      "lat": 18.1033,
+      "lon": -94.0394,
+      "poiId": "la_venta",
+      "summary": "Colossal basalt heads and ceremonial centers rise along the Gulf Coast of Mexico.",
+      "isWorldwide": true
+    },
+    {
+      "id": "ev_david_jerusalem",
+      "year": -1003,
+      "endYear": -970,
+      "title": "King David Establishes Jerusalem",
+      "region": "United Kingdom of Israel",
+      "lat": 31.7767,
+      "lon": 35.2345,
+      "poiId": "jerusalem",
+      "scriptureRef": "2 Samuel 5-6",
+      "summary": "David unites the twelve tribes, captures Jerusalem, and brings the Ark of the Covenant to Zion.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_solomon_temple",
+      "year": -960,
+      "title": "Dedication of Solomon's First Temple",
+      "region": "Jerusalem",
+      "lat": 31.7767,
+      "lon": 35.2345,
+      "poiId": "jerusalem",
+      "scriptureRef": "1 Kings 6-8",
+      "summary": "Solomon completes the First Temple on Mount Moriah with cedar from Tyre.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_fall_of_samaria",
+      "year": -722,
+      "title": "Assyrian Conquest of Samaria",
+      "region": "Northern Kingdom of Israel",
+      "lat": 32.2136,
+      "lon": 35.2819,
+      "poiId": "shechem",
+      "scriptureRef": "2 Kings 17:5-6",
+      "summary": "Shalmaneser V and Sargon II capture Samaria, ending the Northern Kingdom of Israel.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_fall_of_jerusalem_586",
+      "year": -586,
+      "title": "Babylonian Destruction of Jerusalem & Exile",
+      "region": "Judah & Babylon",
+      "lat": 31.7767,
+      "lon": 35.2345,
+      "poiId": "jerusalem",
+      "scriptureRef": "2 Kings 25; Daniel 1",
+      "summary": "Nebuchadnezzar II destroys the First Temple; Judean exiles are carried to Babylon.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_cyrus_decree",
+      "year": -539,
+      "endYear": -516,
+      "title": "Decree of Cyrus & Return to Rebuild the Temple",
+      "region": "Persia & Judea",
+      "lat": 32.5364,
+      "lon": 44.4208,
+      "poiId": "babylon",
+      "scriptureRef": "Ezra 1:1-4; 6:15",
+      "summary": "Cyrus the Great conquers Babylon and authorizes the return of the exiles; the Second Temple is finished in 516 BCE.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_world_confucius",
+      "year": -500,
+      "endYear": -479,
+      "title": "Confucius & Classical Greece",
+      "region": "China & Aegean (Global)",
+      "lat": 35.5968,
+      "lon": 116.9911,
+      "poiId": "qufu",
+      "summary": "Confucius teaches in Spring & Autumn China while Athens enters its Classical golden age.",
+      "isWorldwide": true
+    },
+    {
+      "id": "ev_alexander_conquest",
+      "year": -332,
+      "title": "Alexander the Great Enters Levant & Egypt",
+      "region": "Eastern Mediterranean",
+      "lat": 31.2001,
+      "lon": 29.9187,
+      "poiId": "alexandria",
+      "scriptureRef": "Daniel 8:5-8",
+      "summary": "Alexander takes Tyre, enters Egypt, founds Alexandria, and ushers in the Hellenistic age.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_world_maurya",
+      "year": -260,
+      "endYear": -232,
+      "title": "Maurya Empire under Emperor Ashoka",
+      "region": "India (Global)",
+      "lat": 25.5941,
+      "lon": 85.1376,
+      "poiId": "pataliputra",
+      "summary": "Ashoka's rock edicts span the Indian subcontinent as the Septuagint is translated in Alexandria.",
+      "isWorldwide": true
+    },
+    {
+      "id": "ev_world_qin_han",
+      "year": -220,
+      "endYear": 220,
+      "title": "Qin & Han Dynasties: Great Wall & Silk Road",
+      "region": "China & Central Asia (Global)",
+      "lat": 34.2658,
+      "lon": 108.9541,
+      "poiId": "changan",
+      "summary": "China unifies under Qin Shi Huang and the Han Dynasty opens the Silk Road linking East Asia to the Mediterranean.",
+      "isWorldwide": true
+    },
+    {
+      "id": "ev_nativity",
+      "year": -4,
+      "title": "Birth of Jesus in Bethlehem",
+      "region": "Judea",
+      "lat": 31.7054,
+      "lon": 35.2024,
+      "poiId": "bethlehem",
+      "scriptureRef": "Matthew 2:1; Luke 2:1-14",
+      "summary": "Born in Bethlehem during the reign of Caesar Augustus and Herod the Great.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_crucifixion_pentecost",
+      "year": 30,
+      "endYear": 33,
+      "title": "Ministry, Crucifixion, Resurrection & Pentecost",
+      "region": "Galilee & Jerusalem",
+      "lat": 31.7767,
+      "lon": 35.2345,
+      "poiId": "jerusalem",
+      "scriptureRef": "Gospels; Acts 1-2",
+      "summary": "Culmination of Jesus's ministry in Jerusalem and the birth of the early Church at Pentecost.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_paul_journeys",
+      "year": 47,
+      "endYear": 62,
+      "title": "Paul's Missionary Journeys & Voyage to Rome",
+      "region": "Antioch to Rome",
+      "lat": 37.9411,
+      "lon": 27.3419,
+      "poiId": "ephesus",
+      "scriptureRef": "Acts 13-28",
+      "summary": "The Apostle Paul carries the Gospel from Antioch through Galatia, Ephesus, Athens, and Corinth to Rome.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_siege_jerusalem_70",
+      "year": 70,
+      "title": "Siege of Jerusalem & Fall of the Second Temple",
+      "region": "Judea",
+      "lat": 31.7767,
+      "lon": 35.2345,
+      "poiId": "jerusalem",
+      "scriptureRef": "Luke 21:20-24",
+      "summary": "Roman legions under Titus destroy Jerusalem and the Second Temple.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_vesuvius_79",
+      "year": 79,
+      "title": "Eruption of Mount Vesuvius",
+      "region": "Italy",
+      "lat": 40.7462,
+      "lon": 14.4989,
+      "poiId": "pompeii",
+      "summary": "Mount Vesuvius erupts, burying Pompeii and Herculaneum under volcanic ash.",
+      "isWorldwide": false
+    },
+    {
+      "id": "ev_patmos_revelation",
+      "year": 95,
+      "title": "John on Patmos (Book of Revelation)",
+      "region": "Aegean Sea",
+      "lat": 37.3167,
+      "lon": 26.5500,
+      "poiId": "patmos",
+      "scriptureRef": "Revelation 1:9-11",
+      "summary": "The Apostle John writes the Revelation to the seven churches of Roman Asia from Patmos.",
+      "isWorldwide": false
+    }
+  ]
+}

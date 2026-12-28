@@ -1,0 +1,35 @@
+# Increation: Full Earth Biblical & Worldwide Ancient History (3000 BCE - 100 CE+)
+# Full Globe (-90..+90 lat, -180..+180 lon, seamless east-west wrapping)
+# Combines real-world NOAA ETOPO 2022 60s elevation & bathymetry + Natural Earth 1:50m rivers
+# with event-sourced Biblical and contemporaneous worldwide history.
+
+chart.clear()
+
+# 1. Configure Full Earth tabletop globe (8192m x 4096m = ~22.8m/deg, 256x128 chunks)
+#    Keeps the Biblical Near East & Mediterranean spaciously navigable while the entire planet is explorable.
+earth.configure_region(
+    name="Full Earth",
+    min_lat=-90.0, max_lat=90.0,
+    min_lon=-180.0, max_lon=180.0,
+    world_width=8192.0,
+    world_height=4096.0,
+    seed=3000,
+    wrap_lon=true
+)
+
+# 2. Load baked real-world global GIS packs (from tools/bake_earth_data.py --preset global --fetch-etopo --fetch-natural-earth)
+earth.load_dem("data/earth_global.dem16")
+earth.load_climate("data/earth_global.clim")
+earth.load_rivers("data/earth_global.rivers")
+
+# 3. Load Biblical & Worldwide Historical Chronicle (3000 BCE - 100 CE+)
+history.load_chronicle("data/biblical_world_chronicle.json")
+
+# 4. Start at Solomon's First Temple / United Monarchy era (~960 BCE)
+#    Try scrubbing or Ctrl+K to visit Ur (2091 BCE), Stonehenge (2500 BCE), Mohenjo-daro (2600 BCE),
+#    Anyang (1600 BCE), La Venta (1200 BCE), Sinai (1446 BCE), Babylon (586 BCE), Chang'an (220 BCE), or 1st Century CE!
+history.set_year(-960)
+
+# 5. Place explorer at Jerusalem (31.7767 N, 35.2345 E)
+earth.set_hero_latlon(lat=31.7767, lon=35.2345)
+chart.trigger_discovery("JERUSALEM", "Solomon's First Temple - 960 BCE")
