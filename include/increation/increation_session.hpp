@@ -3,8 +3,8 @@
 
 #include "increation/earth_atlas.hpp"
 #include "increation/history_chronicle.hpp"
-#include "eatscharted/chart_world.hpp"
-#include "eatscharted/script_bindings.hpp"
+#include "encharted/chart_world.hpp"
+#include "encharted/script_bindings.hpp"
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -69,14 +69,14 @@ struct HoverTooltipState {
 };
 
 /**
- * Coordinates EarthAtlas + HistoryChronicle with Eatscharted's ChartWorld and Eatscript VM.
+ * Coordinates EarthAtlas + HistoryChronicle with Encharted's ChartWorld and Eatscript VM.
  */
 class IncreationSession {
 public:
     IncreationSession() = default;
 
-    void bindToWorld(eatscharted::ChartWorld& world);
-    void registerScriptBindings(eatscharted::ChartScriptEngine& scriptEngine, eatscharted::ChartWorld& world);
+    void bindToWorld(encharted::ChartWorld& world);
+    void registerScriptBindings(encharted::ChartScriptEngine& scriptEngine, encharted::ChartWorld& world);
 
     void configureRegion(const std::string& name,
                          const GeoBounds& bounds,
@@ -85,17 +85,17 @@ public:
                          uint32_t seed);
 
     bool loadChronicle(const std::string& filePath, std::string* outError = nullptr);
-    bool loadDem(const std::string& filePath, eatscharted::ChartWorld& world, std::string* outError = nullptr);
-    bool loadClimate(const std::string& filePath, eatscharted::ChartWorld& world, std::string* outError = nullptr);
-    bool loadRivers(const std::string& filePath, eatscharted::ChartWorld& world, std::string* outError = nullptr);
-    bool setYear(HistoricalYear year, eatscharted::ChartWorld& world, bool announceBanner = false, bool forceRebuild = false);
-    bool stepYear(int32_t deltaYears, eatscharted::ChartWorld& world);
-    void setHeroLatLon(LatLon geo, eatscharted::ChartWorld& world);
-    bool enforceWorldBoundsAndWrap(eatscharted::ChartWorld& world);
-    bool fastTravelToPoiIndex(size_t index, eatscharted::ChartWorld& world);
-    bool fastTravelToPoiId(const std::string& poiId, eatscharted::ChartWorld& world);
-    bool jumpToEvent(const HistoricalEvent& ev, eatscharted::ChartWorld& world);
-    bool jumpToJourney(const TradeRouteEdge& route, eatscharted::ChartWorld& world);
+    bool loadDem(const std::string& filePath, encharted::ChartWorld& world, std::string* outError = nullptr);
+    bool loadClimate(const std::string& filePath, encharted::ChartWorld& world, std::string* outError = nullptr);
+    bool loadRivers(const std::string& filePath, encharted::ChartWorld& world, std::string* outError = nullptr);
+    bool setYear(HistoricalYear year, encharted::ChartWorld& world, bool announceBanner = false, bool forceRebuild = false);
+    bool stepYear(int32_t deltaYears, encharted::ChartWorld& world);
+    void setHeroLatLon(LatLon geo, encharted::ChartWorld& world);
+    bool enforceWorldBoundsAndWrap(encharted::ChartWorld& world);
+    bool fastTravelToPoiIndex(size_t index, encharted::ChartWorld& world);
+    bool fastTravelToPoiId(const std::string& poiId, encharted::ChartWorld& world);
+    bool jumpToEvent(const HistoricalEvent& ev, encharted::ChartWorld& world);
+    bool jumpToJourney(const TradeRouteEdge& route, encharted::ChartWorld& world);
     [[nodiscard]] std::vector<ResolvedPoi> searchActivePois(const std::string& query) const;
     void renderTimelineHud(eatsbits::ui::BatchRenderer2D& overlay, float vpW, float vpH, int activeLod = 0, float timeOfDay = 0.42f) const;
 
@@ -106,18 +106,18 @@ public:
         dayNightHovered_ = hovered;
         dayNightDragging_ = dragging;
     }
-    void cycleTimeOfDayPreset(eatscharted::ChartWorld& world);
+    void cycleTimeOfDayPreset(encharted::ChartWorld& world);
 
-    bool setElevationReliefMode(bool enabled, eatscharted::ChartWorld& world);
-    bool toggleElevationReliefMode(eatscharted::ChartWorld& world);
+    bool setElevationReliefMode(bool enabled, encharted::ChartWorld& world);
+    bool toggleElevationReliefMode(encharted::ChartWorld& world);
     [[nodiscard]] bool isElevationReliefMode() const noexcept { return elevationReliefMode_; }
 
-    bool setShowRegionalLabelsClose(bool enabled, eatscharted::ChartWorld& world);
-    bool toggleRegionalLabelsClose(eatscharted::ChartWorld& world);
+    bool setShowRegionalLabelsClose(bool enabled, encharted::ChartWorld& world);
+    bool toggleRegionalLabelsClose(encharted::ChartWorld& world);
     [[nodiscard]] bool showRegionalLabelsClose() const noexcept { return showRegionalLabelsClose_; }
 
-    bool setShowBorders(bool enabled, eatscharted::ChartWorld& world);
-    bool toggleBorders(eatscharted::ChartWorld& world);
+    bool setShowBorders(bool enabled, encharted::ChartWorld& world);
+    bool toggleBorders(encharted::ChartWorld& world);
     [[nodiscard]] bool showBorders() const noexcept { return showBorders_; }
 
     static constexpr HistoricalYear kTimelineMinYear{-3000};
@@ -126,7 +126,7 @@ public:
     [[nodiscard]] static const TimelineZoomRange& timelineZoomRange(int idx) noexcept;
 
     [[nodiscard]] int timelineZoomIndex() const noexcept { return timelineZoomIdx_; }
-    bool setTimelineZoomIndex(int idx, eatscharted::ChartWorld& world, bool jumpIfOutOfRange = true);
+    bool setTimelineZoomIndex(int idx, encharted::ChartWorld& world, bool jumpIfOutOfRange = true);
     [[nodiscard]] HistoricalYear activeTimelineMinYear() const noexcept { return timelineZoomRange(timelineZoomIdx_).minYear; }
     [[nodiscard]] HistoricalYear activeTimelineMaxYear() const noexcept { return timelineZoomRange(timelineZoomIdx_).maxYear; }
 
@@ -143,11 +143,11 @@ public:
     void inspectPoiId(const std::string& poiId);
     void inspectEvent(const HistoricalEvent& ev);
     void inspectJourney(const TradeRouteEdge& route);
-    void inspectNearestPoiToHero(const eatscharted::ChartWorld& world);
-    bool tryInspectMapClick(float mx, float my, float vpW, float vpH, const eatscharted::ChartWorld& world);
-    void updateMapHover(float mx, float my, float vpW, float vpH, const eatscharted::ChartWorld& world);
+    void inspectNearestPoiToHero(const encharted::ChartWorld& world);
+    bool tryInspectMapClick(float mx, float my, float vpW, float vpH, const encharted::ChartWorld& world);
+    void updateMapHover(float mx, float my, float vpW, float vpH, const encharted::ChartWorld& world);
     void clearMapHover() noexcept { hoverTooltip_.visible = false; }
-    bool fastTravelToMapClick(float mx, float my, float vpW, float vpH, eatscharted::ChartWorld& world);
+    bool fastTravelToMapClick(float mx, float my, float vpW, float vpH, encharted::ChartWorld& world);
     bool handleChronicleCardClick(float mx, float my, float vpW, float vpH) noexcept;
     void clearInspection() noexcept { card_.visible = false; }
     [[nodiscard]] bool isInspectionVisible() const noexcept { return card_.visible; }
@@ -169,9 +169,9 @@ private:
 
     struct CachedRiverBanner {
         std::string text;
-        eatscharted::Vec2f p0{0.0f, 0.0f};
-        eatscharted::Vec2f p1{0.0f, 0.0f};
-        eatscharted::Vec2f p2{0.0f, 0.0f};
+        encharted::Vec2f p0{0.0f, 0.0f};
+        encharted::Vec2f p1{0.0f, 0.0f};
+        encharted::Vec2f p2{0.0f, 0.0f};
         float letterSize{1.5f};
         float minX{1e30f}, maxX{-1e30f}, minZ{1e30f}, maxZ{-1e30f};
     };
@@ -179,10 +179,10 @@ private:
     void rebuildTradeSegments();
     void rebuildEmpireOverlays();
     void rebuildRiverBanners();
-    void rebuildWorldCustomOverlays(eatscharted::ChartWorld& world);
-    void emitEmpireOverlaysToChunk(std::vector<eatscharted::ChartVertex>& outVerts,
+    void rebuildWorldCustomOverlays(encharted::ChartWorld& world);
+    void emitEmpireOverlaysToChunk(std::vector<encharted::ChartVertex>& outVerts,
                                    float minX, float maxX, float minZ, float maxZ) const;
-    [[nodiscard]] eatscharted::ChartFieldSample sampleChartField(float wx, float wz) const noexcept;
+    [[nodiscard]] encharted::ChartFieldSample sampleChartField(float wx, float wz) const noexcept;
 
     EarthAtlas atlas_;
     HistoryChronicle chronicle_;

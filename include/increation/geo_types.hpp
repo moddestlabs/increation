@@ -37,7 +37,7 @@ struct GeoBounds {
 };
 
 /**
- * Matches Eatscharted's BiomeId enum so EarthAtlas samples feed directly
+ * Matches Encharted's BiomeId enum so EarthAtlas samples feed directly
  * into the Living Cartography WGSL parchment & watercolor shader.
  */
 enum class BiomeId : uint8_t {
@@ -113,7 +113,7 @@ enum class WonderId : uint16_t {
 };
 
 /**
- * Maps geographic (lat, lon) coordinates to Eatscharted's 2.5D tabletop (x, z)
+ * Maps geographic (lat, lon) coordinates to Encharted's 2.5D tabletop (x, z)
  * plane, supporting both full-Earth east-west wrapping and regional slices
  * (e.g., the Mediterranean vertical slice).
  */

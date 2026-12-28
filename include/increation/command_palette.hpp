@@ -14,7 +14,7 @@ struct PaletteEntry {
     std::string title;
     std::string subtitle;
     std::string shortcut;
-    std::function<bool(IncreationSession&, eatscharted::ChartWorld&)> action;
+    std::function<bool(IncreationSession&, encharted::ChartWorld&)> action;
 };
 
 /**
@@ -26,21 +26,21 @@ class CommandPalette {
 public:
     CommandPalette() = default;
 
-    void open(const IncreationSession& session, eatscharted::ChartWorld& world);
-    void close(eatscharted::ChartWorld& world) noexcept;
-    void toggle(const IncreationSession& session, eatscharted::ChartWorld& world);
+    void open(const IncreationSession& session, encharted::ChartWorld& world);
+    void close(encharted::ChartWorld& world) noexcept;
+    void toggle(const IncreationSession& session, encharted::ChartWorld& world);
     [[nodiscard]] bool isOpen() const noexcept { return open_; }
 
     void handleChar(unsigned int codepoint, const IncreationSession& session);
-    bool handleKey(int key, int action, int mods, IncreationSession& session, eatscharted::ChartWorld& world);
-    bool handleMouseClick(float mx, float my, float vpW, float vpH, IncreationSession& session, eatscharted::ChartWorld& world);
+    bool handleKey(int key, int action, int mods, IncreationSession& session, encharted::ChartWorld& world);
+    bool handleMouseClick(float mx, float my, float vpW, float vpH, IncreationSession& session, encharted::ChartWorld& world);
     void handleMouseMove(float mx, float my, float vpW, float vpH);
 
     void render(eatsbits::ui::BatchRenderer2D& overlay, float vpW, float vpH, float timeSec) const;
 
 private:
     void rebuildFilteredEntries(const IncreationSession& session);
-    bool executeSelected(IncreationSession& session, eatscharted::ChartWorld& world);
+    bool executeSelected(IncreationSession& session, encharted::ChartWorld& world);
 
     struct DialogRect {
         float x{0.0f}, y{0.0f}, w{0.0f}, h{0.0f};

@@ -13,14 +13,14 @@ struct RGBA {
 };
 
 struct TilePainter {
-    eatscharted::InkAtlasData& atlas;
+    encharted::InkAtlasData& atlas;
     uint16_t layer;
     uint32_t w;
     uint32_t h;
     std::vector<float> heightMap;
     std::vector<uint8_t> emissiveMap;
 
-    TilePainter(eatscharted::InkAtlasData& a, uint16_t lyr)
+    TilePainter(encharted::InkAtlasData& a, uint16_t lyr)
         : atlas(a), layer(lyr), w(a.width), h(a.height),
           heightMap(static_cast<size_t>(a.width) * a.height, 0.0f),
           emissiveMap(static_cast<size_t>(a.width) * a.height, 0u) {
@@ -157,7 +157,7 @@ struct TilePainter {
     }
 };
 
-void paintColosseum(eatscharted::InkAtlasData& atlas) {
+void paintColosseum(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::Colosseum);
     constexpr RGBA kStoneLight{232, 214, 182, 255};
     constexpr RGBA kStoneMid{206, 184, 148, 255};
@@ -196,7 +196,7 @@ void paintColosseum(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintParthenon(eatscharted::InkAtlasData& atlas) {
+void paintParthenon(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::Parthenon);
     constexpr RGBA kMarble{242, 236, 222, 255};
     constexpr RGBA kMarbleShade{208, 198, 178, 255};
@@ -226,7 +226,7 @@ void paintParthenon(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintLighthouseAlex(eatscharted::InkAtlasData& atlas) {
+void paintLighthouseAlex(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::LighthouseAlex);
     constexpr RGBA kStoneLight{236, 224, 196, 255};
     constexpr RGBA kStoneShade{188, 170, 140, 255};
@@ -253,7 +253,7 @@ void paintLighthouseAlex(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintHagiaSophia(eatscharted::InkAtlasData& atlas) {
+void paintHagiaSophia(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::HagiaSophia);
     constexpr RGBA kPlaster{224, 188, 152, 255};
     constexpr RGBA kPlasterShade{186, 144, 110, 255};
@@ -284,7 +284,7 @@ void paintHagiaSophia(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintGreatPyramids(eatscharted::InkAtlasData& atlas) {
+void paintGreatPyramids(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::GreatPyramids);
     constexpr RGBA kSandLight{240, 212, 142, 255};
     constexpr RGBA kSandShade{192, 156, 94, 255};
@@ -306,7 +306,7 @@ void paintGreatPyramids(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintCothonCarthage(eatscharted::InkAtlasData& atlas) {
+void paintCothonCarthage(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::CothonCarthage);
     constexpr RGBA kSea{82, 148, 166, 255};
     constexpr RGBA kStone{214, 192, 154, 255};
@@ -324,7 +324,7 @@ void paintCothonCarthage(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintSecondTemple(eatscharted::InkAtlasData& atlas) {
+void paintSecondTemple(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::SecondTemple);
     constexpr RGBA kLimestone{238, 228, 202, 255};
     constexpr RGBA kLimestoneShade{196, 180, 148, 255};
@@ -342,7 +342,7 @@ void paintSecondTemple(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintZigguratOfUr(eatscharted::InkAtlasData& atlas) {
+void paintZigguratOfUr(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::ZigguratOfUr);
     constexpr RGBA kBrickLight{214, 174, 118, 255};
     constexpr RGBA kBrickShade{166, 126, 78, 255};
@@ -369,7 +369,7 @@ void paintZigguratOfUr(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintFirstTemple(eatscharted::InkAtlasData& atlas) {
+void paintFirstTemple(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::FirstTemple);
     constexpr RGBA kStone{234, 220, 188, 255};
     constexpr RGBA kStoneShade{188, 170, 134, 255};
@@ -398,7 +398,7 @@ void paintFirstTemple(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintIshtarGate(eatscharted::InkAtlasData& atlas) {
+void paintIshtarGate(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::IshtarGate);
     constexpr RGBA kLapis{38, 86, 156, 255};
     constexpr RGBA kLapisDark{24, 58, 114, 255};
@@ -429,7 +429,7 @@ void paintIshtarGate(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintMountSinai(eatscharted::InkAtlasData& atlas) {
+void paintMountSinai(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::MountSinai);
     constexpr RGBA kGraniteLight{186, 128, 96, 255};
     constexpr RGBA kGraniteShade{124, 78, 58, 255};
@@ -451,7 +451,7 @@ void paintMountSinai(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintTempleOfArtemis(eatscharted::InkAtlasData& atlas) {
+void paintTempleOfArtemis(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::TempleOfArtemis);
     constexpr RGBA kMarble{244, 238, 224, 255};
     constexpr RGBA kMarbleShade{196, 186, 166, 255};
@@ -475,7 +475,7 @@ void paintTempleOfArtemis(eatscharted::InkAtlasData& atlas) {
     p.finalizeInkAndNormals();
 }
 
-void paintStonehenge(eatscharted::InkAtlasData& atlas) {
+void paintStonehenge(encharted::InkAtlasData& atlas) {
     TilePainter p(atlas, WonderInkLayer::Stonehenge);
     constexpr RGBA kSarsen{182, 178, 166, 255};
     constexpr RGBA kSarsenShade{128, 124, 114, 255};
@@ -504,7 +504,7 @@ void paintStonehenge(eatscharted::InkAtlasData& atlas) {
 
 } // namespace
 
-void paintHistoricalWonderAtlas(eatscharted::InkAtlasData& atlas) {
+void paintHistoricalWonderAtlas(encharted::InkAtlasData& atlas) {
     if (atlas.albedoBytes.empty() || atlas.normalBytes.empty()) {
         return;
     }

@@ -2,7 +2,7 @@
 #define INCREATION_LANDMARK_MESH_HPP
 
 #include "increation/history_chronicle.hpp"
-#include "eatscharted/chart_types.hpp"
+#include "encharted/chart_types.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -18,7 +18,7 @@ struct PoiClearanceZone {
 };
 
 struct NatureContextSample {
-    eatscharted::ChartFieldSample chart{};
+    encharted::ChartFieldSample chart{};
     LatLon geo{};
     float elevationMeters{0.0f};
     float temperature01{0.5f}; // 0 = polar, 1 = equatorial
@@ -34,7 +34,7 @@ struct NatureContextSample {
 /**
  * Emits a flat-shaded, low-poly 3D architectural miniature for a historical POI
  * (either a bespoke Hero Wonder or a combinatorial CultureStyle x SettlementTier kit)
- * directly into `outVerts` using `eatscharted::ChartFlags::IsLandmarkMesh`.
+ * directly into `outVerts` using `encharted::ChartFlags::IsLandmarkMesh`.
  *
  * @param outVerts   Target chunk vertex buffer (merged into worldVerts).
  * @param kf         Active historical keyframe (tier, culture, wonder).
@@ -45,7 +45,7 @@ struct NatureContextSample {
  * @param seed       Deterministic per-POI hash for organic layout variation.
  * @param simplified True at macro/continental LODs to emit leaner silhouettes.
  */
-void emitPoiLandmarkMesh(std::vector<eatscharted::ChartVertex>& outVerts,
+void emitPoiLandmarkMesh(std::vector<encharted::ChartVertex>& outVerts,
                          const PoiKeyframe& kf,
                          float worldX,
                          float baseY,
@@ -63,7 +63,7 @@ void emitPoiLandmarkMesh(std::vector<eatscharted::ChartVertex>& outVerts,
  * rivers, and active POI clearance zones.
  */
 void emitChunkNatureMeshes(
-    std::vector<eatscharted::ChartVertex>& outVerts,
+    std::vector<encharted::ChartVertex>& outVerts,
     const std::function<NatureContextSample(float, float)>& sampleContext,
     const std::vector<PoiClearanceZone>& clearanceZones,
     float minX,

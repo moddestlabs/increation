@@ -1,6 +1,6 @@
 # Increation (`c:\git\increation`)
 
-**Increation** is a 2.5D "Living Cartography" exploration engine for traversing **the real world throughout human history**, built on the architectural foundation of [Eatscharted](file:///c:/git/eatscharted/README.md).
+**Increation** is a 2.5D "Living Cartography" exploration engine for traversing **the real world throughout human history**, built on the architectural foundation of [Encharted](file:///c:/git/encharted/README.md).
 
 Instead of storing massive GIS databases or separate maps for every era, Increation combines:
 - A **compact 4-layer Earth skeleton** (low-res global DEM/bathymetry, coarse climate grid, major river polylines, and deterministic procedural micro-detail).

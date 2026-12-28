@@ -1,13 +1,14 @@
 #include "increation/increation_session.hpp"
 #include "increation/command_palette.hpp"
-#include "eatscharted/audio_foley.hpp"
-#include "eatscharted/chart_renderer.hpp"
+#include "encharted/audio_foley.hpp"
+#include "encharted/chart_renderer.hpp"
 #include <GLFW/glfw3.h>
 #include <filesystem>
 #include <iostream>
 #include <string>
 
 int main(int argc, char** argv) {
+#if !defined(__EMSCRIPTEN__)
     // Ensure working directory resolves scenes/ and data/ even when launched from build/Release/
     {
         namespace fs = std::filesystem;
@@ -32,8 +33,13 @@ int main(int argc, char** argv) {
             }
         }
     }
+#endif
 
+#if defined(__EMSCRIPTEN__)
+    static std::string scriptPath = "scenes/biblical_world.eats";
+#else
     std::string scriptPath = "scenes/biblical_world.eats";
+#endif
     std::string outputPngPath;
     uint32_t width = 1280;
     uint32_t height = 720;
@@ -51,9 +57,15 @@ int main(int argc, char** argv) {
         }
     }
 
-    eatscharted::ChartWorld world;
-    eatscharted::ChartScriptEngine scriptEngine(world);
+#if defined(__EMSCRIPTEN__)
+    static encharted::ChartWorld world;
+    static encharted::ChartScriptEngine scriptEngine(world);
+    static increation::IncreationSession session;
+#else
+    encharted::ChartWorld world;
+    encharted::ChartScriptEngine scriptEngine(world);
     increation::IncreationSession session;
+#endif
     session.registerScriptBindings(scriptEngine, world);
 
     if (std::filesystem::exists(scriptPath)) {
@@ -81,7 +93,7 @@ int main(int argc, char** argv) {
         session.setHeroLatLon(increation::LatLon{31.7767, 35.2345}, world);
     }
 
-    eatscharted::ChartStats stats = world.rebuildWorldGeometry(world.hero().pos.x, world.hero().pos.z);
+    encharted::ChartStats stats = world.rebuildWorldGeometry(world.hero().pos.x, world.hero().pos.z);
     std::cout << "[Increation] Living Cartography Earth initialized (" << increation::IncreationSession::formatYear(session.currentYear()) << "):\n"
               << "  - Active Historical POIs    : " << session.snapshot().activePois.size() << "\n"
               << "  - Active Routes & Journeys  : " << session.snapshot().activeRoutes.size() << "\n"
@@ -92,14 +104,20 @@ int main(int argc, char** argv) {
               << "  - Time Scrubber Controls    : Drag Timeline / Era Tabs, -/+ (+/-10y), Shift -/+ (+/-1y), ,/. (+/-100y), 0 (960 BCE)\n"
               << "  - Historical Navigation     : Ctrl+K (Cities/Events/Journeys/Years), Click City or I (Chronicle Card), M (Relief/Parchment), T or Slider (Day/Night), 1-9/Tab\n";
 
+#if !defined(__EMSCRIPTEN__)
     if (!outputPngPath.empty()) {
-        return eatscharted::ChartRenderer::renderToPng(world, width, height, outputPngPath) ? 0 : 1;
+        return encharted::ChartRenderer::renderToPng(world, width, height, outputPngPath) ? 0 : 1;
     }
+#endif
 
-    eatscharted::AudioFoleyEngine foley;
-    foley.init(true);
-
+#if defined(__EMSCRIPTEN__)
+    static encharted::AudioFoleyEngine foley;
+    static increation::CommandPalette palette;
+#else
+    encharted::AudioFoleyEngine foley;
     increation::CommandPalette palette;
+#endif
+    foley.init(true);
 
     // Render the Day/Night slider, bottom timeline bar, and the Ctrl+K Command Palette on top
     world.setCustomHudCallback([&](eatsbits::ui::BatchRenderer2D& overlay, float vpW, float vpH) {
@@ -110,7 +128,7 @@ int main(int argc, char** argv) {
     struct InputState {
         increation::IncreationSession* session{nullptr};
         increation::CommandPalette* palette{nullptr};
-        eatscharted::ChartWorld* world{nullptr};
+        encharted::ChartWorld* world{nullptr};
         size_t currentCityIdx{0};
         bool pendingRebuild{false};
         bool callbackInstalled{false};
@@ -203,11 +221,17 @@ int main(int argc, char** argv) {
         }
     };
 
+#if defined(__EMSCRIPTEN__)
+    static bool draggingTimeline = false;
+    static bool draggingDayNight = false;
+    static bool prevMouseDown = false;
+#else
     bool draggingTimeline = false;
     bool draggingDayNight = false;
     bool prevMouseDown = false;
+#endif
 
-    auto frameCallback = [&](GLFWwindow* window, eatscharted::ChartWorld& w, float /*dt*/) -> bool {
+    auto frameCallback = [&](GLFWwindow* window, encharted::ChartWorld& w, float /*dt*/) -> bool {
         if (!s_input.callbackInstalled) {
             glfwSetKeyCallback(window, keyHandler);
             glfwSetCharCallback(window, charHandler);
@@ -316,7 +340,7 @@ int main(int argc, char** argv) {
         return rebuild;
     };
 
-    return eatscharted::ChartRenderer::runInteractiveWindow(
+    return encharted::ChartRenderer::runInteractiveWindow(
         world, scriptEngine, scriptPath, foley, width, height, frameCallback
     );
 }

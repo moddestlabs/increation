@@ -77,7 +77,7 @@ struct MajorRiver {
 };
 
 /**
- * Per-point evaluation output mirroring Eatscharted's ChartFieldSample.
+ * Per-point evaluation output mirroring Encharted's ChartFieldSample.
  */
 struct EarthFieldSample {
     float elevation{0.0f};      // Tabletop height (>0 land, <=0 sea)
@@ -93,7 +93,7 @@ struct EarthFieldSample {
 struct HistoricalTerrainMutation;
 
 /**
- * Real-world counterpart to Eatscharted's VoronoiAtlas.
+ * Real-world counterpart to Encharted's VoronoiAtlas.
  * Combines compact macro Earth data with deterministic fractal micro-detail.
  */
 class EarthAtlas {

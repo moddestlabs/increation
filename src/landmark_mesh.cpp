@@ -91,7 +91,7 @@ struct MiniRng {
 
 // Procedural flat-shaded 3D primitive emitter writing directly into ChartVertex
 struct MeshBuilder {
-    std::vector<eatscharted::ChartVertex>& out;
+    std::vector<encharted::ChartVertex>& out;
     float originX{0.0f};
     float originY{0.0f};
     float originZ{0.0f};
@@ -103,7 +103,7 @@ struct MeshBuilder {
         const uint32_t packed = col.pack();
         const V3 pts[3] = {a, b, c};
         for (int i = 0; i < 3; ++i) {
-            eatscharted::ChartVertex v{};
+            encharted::ChartVertex v{};
             v.pos[0] = originX + pts[i].x * scale;
             v.pos[1] = originY + pts[i].y * scale;
             v.pos[2] = originZ + pts[i].z * scale;
@@ -116,7 +116,7 @@ struct MeshBuilder {
             // Normalized local height stored in biomeBlend (in.sdfs.w) for base contact AO
             v.biomeBlend = std::clamp((pts[i].y + 0.15f) / aoHeightRef, 0.0f, 1.0f);
             v.packedBiomes = packed;
-            v.flags = eatscharted::ChartFlags::IsLandmarkMesh;
+            v.flags = encharted::ChartFlags::IsLandmarkMesh;
             out.push_back(v);
         }
     }
@@ -1012,7 +1012,7 @@ std::pair<float, float> landmarkBaseFootprint(const PoiKeyframe& kf) noexcept {
     }
 }
 
-void emitPoiLandmarkMesh(std::vector<eatscharted::ChartVertex>& outVerts,
+void emitPoiLandmarkMesh(std::vector<encharted::ChartVertex>& outVerts,
                          const PoiKeyframe& kf,
                          float worldX,
                          float baseY,
@@ -1200,7 +1200,7 @@ enum class FloraZone : uint8_t {
 
     // 1. Polar & high alpine treeline cutoff (zero trees)
     if (temp < 0.17f || elevM > 2650.0f ||
-        s.biomePrimary == eatscharted::BiomeId::GlacialIce) {
+        s.biomePrimary == encharted::BiomeId::GlacialIce) {
         return FloraZone::AlpineOrPolar;
     }
 
@@ -1261,7 +1261,7 @@ enum class FloraZone : uint8_t {
 } // namespace
 
 void emitChunkNatureMeshes(
-    std::vector<eatscharted::ChartVertex>& outVerts,
+    std::vector<encharted::ChartVertex>& outVerts,
     const std::function<NatureContextSample(float, float)>& sampleContext,
     const std::vector<PoiClearanceZone>& clearanceZones,
     float minX,
@@ -1269,8 +1269,8 @@ void emitChunkNatureMeshes(
     float minZ,
     float maxZ,
     uint32_t worldSeed) {
-    using eatscharted::BiomeId;
-    namespace ChartFlags = eatscharted::ChartFlags;
+    using encharted::BiomeId;
+    namespace ChartFlags = encharted::ChartFlags;
 
     // 8m lattice keeps vertex count lean (~250-450 tris/chunk) and forms organic groves
     constexpr int kStep = 8;

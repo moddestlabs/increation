@@ -1,6 +1,6 @@
 # Increation Vertical Slice: The Mediterranean Basin (500 BCE - 500 CE)
 # Demonstrates minimal real-world macro data + event-sourced history chronicle
-# layered onto the Eatscharted 2.5D Living Cartography pipeline.
+# layered onto the Encharted 2.5D Living Cartography pipeline.
 
 chart.clear()
 

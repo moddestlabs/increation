@@ -100,7 +100,7 @@ CommandPalette::DialogRect CommandPalette::computeRect(float vpW, float vpH, siz
     return r;
 }
 
-void CommandPalette::open(const IncreationSession& session, eatscharted::ChartWorld& world) {
+void CommandPalette::open(const IncreationSession& session, encharted::ChartWorld& world) {
     open_ = true;
     query_.clear();
     selectedIdx_ = 0;
@@ -109,12 +109,12 @@ void CommandPalette::open(const IncreationSession& session, eatscharted::ChartWo
     rebuildFilteredEntries(session);
 }
 
-void CommandPalette::close(eatscharted::ChartWorld& world) noexcept {
+void CommandPalette::close(encharted::ChartWorld& world) noexcept {
     open_ = false;
     world.setInputCaptured(false);
 }
 
-void CommandPalette::toggle(const IncreationSession& session, eatscharted::ChartWorld& world) {
+void CommandPalette::toggle(const IncreationSession& session, encharted::ChartWorld& world) {
     if (open_) {
         close(world);
     } else {
@@ -138,7 +138,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
         e.title = "Jump to Year " + IncreationSession::formatYear(y);
         e.subtitle = "Scrub historical timeline directly to " + IncreationSession::formatYear(y);
         e.shortcut = "Enter";
-        e.action = [y](IncreationSession& sess, eatscharted::ChartWorld& w) {
+        e.action = [y](IncreationSession& sess, encharted::ChartWorld& w) {
             if (sess.setYear(y, w, true)) {
                 w.rebuildWorldGeometry(w.hero().pos.x, w.hero().pos.z);
                 return true;
@@ -162,7 +162,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
         e.subtitle = poi.state.subtitle;
         if (i < 9) e.shortcut = std::to_string(i + 1);
         const std::string poiId = poi.id;
-        e.action = [poiId](IncreationSession& sess, eatscharted::ChartWorld& w) {
+        e.action = [poiId](IncreationSession& sess, encharted::ChartWorld& w) {
             return sess.fastTravelToPoiId(poiId, w);
         };
         candidates.push_back({s + 30, std::move(e)});
@@ -180,7 +180,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
         e.subtitle = ev.scriptureRef.empty() ? ev.region : (ev.scriptureRef + "  |  " + ev.region);
         e.shortcut = IncreationSession::formatYear(ev.year);
         const HistoricalEvent evCopy = ev;
-        e.action = [evCopy](IncreationSession& sess, eatscharted::ChartWorld& w) {
+        e.action = [evCopy](IncreationSession& sess, encharted::ChartWorld& w) {
             return sess.jumpToEvent(evCopy, w);
         };
         candidates.push_back({s + 24, std::move(e)});
@@ -199,7 +199,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
         e.subtitle = rt.scriptureRef.empty() ? rt.historicalNote : rt.scriptureRef;
         e.shortcut = IncreationSession::formatYear(rt.startYear);
         const TradeRouteEdge rtCopy = rt;
-        e.action = [rtCopy](IncreationSession& sess, eatscharted::ChartWorld& w) {
+        e.action = [rtCopy](IncreationSession& sess, encharted::ChartWorld& w) {
             return sess.jumpToJourney(rtCopy, w);
         };
         candidates.push_back({s + 28, std::move(e)});
@@ -217,7 +217,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
         e.title = std::string("Focus Timeline: ") + zr.label;
         e.subtitle = "Adjust timeline scrubber scale to this historical era";
         e.shortcut = zr.shortLabel;
-        e.action = [zi](IncreationSession& sess, eatscharted::ChartWorld& w) {
+        e.action = [zi](IncreationSession& sess, encharted::ChartWorld& w) {
             return sess.setTimelineZoomIndex(zi, w, true);
         };
         candidates.push_back({s + 8, std::move(e)});
@@ -254,7 +254,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
         e.subtitle = era.subtitle;
         e.shortcut = IncreationSession::formatYear(era.year);
         const HistoricalYear targetY = era.year;
-        e.action = [targetY](IncreationSession& sess, eatscharted::ChartWorld& w) {
+        e.action = [targetY](IncreationSession& sess, encharted::ChartWorld& w) {
             if (sess.setYear(targetY, w, true)) {
                 w.rebuildWorldGeometry(w.hero().pos.x, w.hero().pos.z);
                 return true;
@@ -288,7 +288,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
             e.subtitle = tp.subtitle;
             e.shortcut = tp.shortcut;
             const float targetT = tp.timeOfDay;
-            e.action = [targetT](IncreationSession&, eatscharted::ChartWorld& w) {
+            e.action = [targetT](IncreationSession&, encharted::ChartWorld& w) {
                 w.setUseDayNightCycle(false);
                 w.setTimeOfDay(targetT);
                 return false;
@@ -304,7 +304,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
             e.title = session.showBorders() ? "Hide Political Borders" : "Show Political Borders";
             e.subtitle = "Toggle empire frontier dash-dot lines & edge tints";
             e.shortcut = "B";
-            e.action = [](IncreationSession& sess, eatscharted::ChartWorld& w) {
+            e.action = [](IncreationSession& sess, encharted::ChartWorld& w) {
                 return sess.toggleBorders(w);
             };
             candidates.push_back({s, std::move(e)});
@@ -320,7 +320,7 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
                 : "Show Regional Names at Close Zoom";
             e.subtitle = "Keep macro realm banners (e.g. Kingdom of Israel) hidden when zoomed in";
             e.shortcut = "R";
-            e.action = [](IncreationSession& sess, eatscharted::ChartWorld& w) {
+            e.action = [](IncreationSession& sess, encharted::ChartWorld& w) {
                 return sess.toggleRegionalLabelsClose(w);
             };
             candidates.push_back({s, std::move(e)});
@@ -334,9 +334,9 @@ void CommandPalette::rebuildFilteredEntries(const IncreationSession& session) {
             e.title = "Cycle Weather";
             e.subtitle = "Step through Clear, Rain, Storm, Snow & Sandstorm";
             e.shortcut = "Y";
-            e.action = [](IncreationSession&, eatscharted::ChartWorld& w) {
+            e.action = [](IncreationSession&, encharted::ChartWorld& w) {
                 const uint8_t nextW = (static_cast<uint8_t>(w.weather().type) + 1u) % 8u;
-                w.setWeatherType(static_cast<eatscharted::WeatherType>(nextW), 1.0f);
+                w.setWeatherType(static_cast<encharted::WeatherType>(nextW), 1.0f);
                 return false;
             };
             candidates.push_back({s, std::move(e)});
@@ -372,7 +372,7 @@ void CommandPalette::handleChar(unsigned int codepoint, const IncreationSession&
     }
 }
 
-bool CommandPalette::executeSelected(IncreationSession& session, eatscharted::ChartWorld& world) {
+bool CommandPalette::executeSelected(IncreationSession& session, encharted::ChartWorld& world) {
     if (filtered_.empty() || selectedIdx_ < 0 || selectedIdx_ >= static_cast<int>(filtered_.size())) {
         close(world);
         return false;
@@ -382,7 +382,7 @@ bool CommandPalette::executeSelected(IncreationSession& session, eatscharted::Ch
     return fn ? fn(session, world) : false;
 }
 
-bool CommandPalette::handleKey(int key, int action, int /*mods*/, IncreationSession& session, eatscharted::ChartWorld& world) {
+bool CommandPalette::handleKey(int key, int action, int /*mods*/, IncreationSession& session, encharted::ChartWorld& world) {
     if (!open_) return false;
     if (action != GLFW_PRESS && action != GLFW_REPEAT) return false;
 
@@ -431,7 +431,7 @@ void CommandPalette::handleMouseMove(float mx, float my, float vpW, float vpH) {
 }
 
 bool CommandPalette::handleMouseClick(float mx, float my, float vpW, float vpH,
-                                      IncreationSession& session, eatscharted::ChartWorld& world) {
+                                      IncreationSession& session, encharted::ChartWorld& world) {
     if (!open_) return false;
     const auto r = computeRect(vpW, vpH, filtered_.size());
     const bool inside = (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h);

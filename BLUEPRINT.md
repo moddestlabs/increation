@@ -1,6 +1,6 @@
 # Increation: Architectural Blueprint & Minimal Earth-History Data Schema (`BLUEPRINT.md`)
 
-> **Vision:** An immersive, 2.5D "Living Cartography" exploration of **the real world throughout human history**, built on the [Eatscharted](file:///c:/git/eatscharted/BLUEPRINT.md) rendering and procedural cartography paradigm. Players walk, sail, and traverse an antique hand-inked 2.5D tabletop Earth where coastlines, empires, cities, wonders, and trade routes evolve continuously as you scrub or travel through time.
+> **Vision:** An immersive, 2.5D "Living Cartography" exploration of **the real world throughout human history**, built on the [Encharted](file:///c:/git/encharted/BLUEPRINT.md) rendering and procedural cartography paradigm. Players walk, sail, and traverse an antique hand-inked 2.5D tabletop Earth where coastlines, empires, cities, wonders, and trade routes evolve continuously as you scrub or travel through time.
 
 ---
 
@@ -8,7 +8,7 @@
 
 Simulating the real Earth in a photorealistic 3D engine requires petabytes of satellite imagery, LiDAR elevation meshes, and building footprints—and still fails to represent past eras where no satellite data exists.
 
-**Increation** flips the problem by leaning into **Eatscharted's Living Cartography aesthetic**:
+**Increation** flips the problem by leaning into **Encharted's Living Cartography aesthetic**:
 1. **Macro-Cartographic Abstraction:** On an antique 2.5D parchment map, players expect iconic coastlines, mountain hachures, major rivers, cased trade highways, watercolor empire washes, and miniature 2.5D `InkCanvas` standees—not every modern street corner.
 2. **Macro Real Data + Micro Procedural Synthesis:** Real-world data provides only the **recognizable skeleton** (~10–20 MB total for the entire planet across history). Deterministic procedural generation fills every chunk with ink-wash forests, coastal coves, rocky outcrops, rural hamlets, and local encounters.
 3. **Event-Sourced History (No Per-Era Snapshots):** History is never stored as separate maps per century. It is stored as **Base Earth + Temporal Intervals** evaluated live against `currentYear`.
@@ -47,7 +47,7 @@ Simulating the real Earth in a photorealistic 3D engine requires petabytes of sa
 - **Paleo Sea-Level Shift:** Shifting `seaLevelMeters` by `-120m` (Last Glacial Maximum, ~20,000 BCE) automatically exposes **Doggerland**, **Beringia**, and **Sundaland** with zero extra map assets.
 
 ### Layer 2: Coarse Climate & Major Rivers
-- **Climate (`1024 × 512`, 2 channels: `temperature`, `moisture`):** Maps directly onto Eatscharted's `BiomeId` (`LushMeadow`, `DeciduousWoodland`, `TaigaPines`, `AridSteppe`, `BadlandsCanyon`, `AlpinePeak`, `SnowyTundra`, `GlacialIce`).
+- **Climate (`1024 × 512`, 2 channels: `temperature`, `moisture`):** Maps directly onto Encharted's `BiomeId` (`LushMeadow`, `DeciduousWoodland`, `TaigaPines`, `AridSteppe`, `BadlandsCanyon`, `AlpinePeak`, `SnowyTundra`, `GlacialIce`).
 - **Climate Epoch Modulators:** Lightweight regional delta curves adjust moisture/temperature by era (e.g., *African Humid Period / Green Sahara* from 9000–3500 BCE, *Medieval Warm Period*, *Little Ice Age*).
 - **Major Rivers (`MajorRiverNetwork`):** Only major named rivers (~300–500 polylines) are stored explicitly as `RiverSegment` splines. Minor tributaries are generated procedurally downhill along the DEM gradient.
 
@@ -106,5 +106,5 @@ Increation's primary content focus is traversing the **timeline of the Bible** (
 
 1. **Phase 1 (Complete):** Core C++20 types (`MapProjection`, `EarthAtlas`, `HistoryChronicle`), JSON chronicle loader, and CMake project structure.
 2. **Phase 2 (Complete):** Compact binary loaders (`.dem16`, `.clim`, `.rivers`), Python GIS baker (`tools/bake_earth_data.py`) for ETOPO1 & Natural Earth 1:50m, and world-space AABB culling.
-3. **Phase 3 (Complete):** Eatscharted WebGPU bridge (`ChartWorld` external terrain sampler & custom overlays), 7 bespoke Hero Wonder `InkCanvas` standees, cached A\* land/sea routing, empire watercolor frontier bands & dashed borders, interactive draggable timeline, and `Ctrl+K` Command Palette.
+3. **Phase 3 (Complete):** Encharted WebGPU bridge (`ChartWorld` external terrain sampler & custom overlays), 7 bespoke Hero Wonder `InkCanvas` standees, cached A\* land/sea routing, empire watercolor frontier bands & dashed borders, interactive draggable timeline, and `Ctrl+K` Command Palette.
 4. **Phase 4 (Next — Biblical & Worldwide Timeline):** Expand bounds to the Ancient Near East + Mediterranean (`20°N–48°N, -10°W–56°E`) and timeline floor to `3000 BCE`, author the Biblical + worldwide chronicle (`scriptureRef`, journeys, events, Ancient Near East Wonders), add multi-scale timeline zoom, and add click-to-inspect Chronicle Cards.

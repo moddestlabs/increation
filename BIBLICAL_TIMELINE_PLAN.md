@@ -17,7 +17,7 @@
 
 Everything below is built and compiles cleanly into `C:\git\increation\build\Release\increation.exe` (via `cmake --build build --config Release --target increation --parallel`):
 
-- **Engine Bridge:** Linked against sibling repo `c:\git\eatscharted` (`eatscharted_render` / `eatscharted_core` / `eats_script`) using additive hooks (`ChartWorld::setExternalTerrainSampler`, `setCustomHudCallback`, `setCustomChunkOverlayCallback`, `setEntitiesEnabled`, `setInputCaptured`, `inkAtlasMut`).
+- **Engine Bridge:** Linked against sibling repo `c:\git\encharted` (`encharted_render` / `encharted_core` / `eats_script`) using additive hooks (`ChartWorld::setExternalTerrainSampler`, `setCustomHudCallback`, `setCustomChunkOverlayCallback`, `setEntitiesEnabled`, `setInputCaptured`, `inkAtlasMut`).
 - **Real-World GIS Data Pipeline:**
   - Compact binary loaders in `EarthAtlas`: `INCRDEM1` (`.dem16`), `INCRCLM1` (`.clim`), `INCRRVR1` (`.rivers`).
   - Zero-dependency Python baker [`tools/bake_earth_data.py`](file:///c:/git/increation/tools/bake_earth_data.py) supporting ETOPO1/GEBCO GeoTIFFs and Natural Earth 1:50m land & river GeoJSON (`--fetch-natural-earth`) + mountain chain relief.
@@ -80,7 +80,7 @@ The current Mediterranean slice (`28°N–48°N, -10°W–38°E`) cuts off **Mes
    - Add optional `scriptureRef` (e.g., `"Genesis 11:31–12:5"`, `"Acts 17:16–34"`) and `historicalNote` fields to `PoiKeyframe`, `TradeRouteEdge` (or a new `JourneyPath` type for Abraham / Exodus / Paul's Journeys), and a `HistoricalEvent` struct (`year`, `title`, `location`, `scriptureRef`, `summary`, `isWorldwide`).
    - Add a **Click-to-Inspect Chronicle Card** (using `ChartWorld::raycast`) so clicking a city or event marker displays its keyframed historical & biblical context for the active year.
 3. **Additional Bespoke Hero Wonders (`src/wonder_ink.cpp`):**
-   - Add **Ziggurat of Ur**, **Solomon's First Temple**, **Babylon / Ishtar Gate**, **Mount Sinai**, and **Temple of Artemis (Ephesus)** alongside the existing 7 Wonders. Note: if we need more than 32 `InkLayer` slots, Eatscharted's `InkLayer::kCount` can be bumped cleanly (e.g., to `48` or `64`).
+   - Add **Ziggurat of Ur**, **Solomon's First Temple**, **Babylon / Ishtar Gate**, **Mount Sinai**, and **Temple of Artemis (Ephesus)** alongside the existing 7 Wonders. Note: if we need more than 32 `InkLayer` slots, Encharted's `InkLayer::kCount` can be bumped cleanly (e.g., to `48` or `64`).
 4. **Command Palette (`Ctrl+K`) Evolution:**
    - Already supports fuzzy search across `CITY`, `ERA`, `YEAR`, and `VIEW`. Next: add `EVENT` and `JOURNEY` categories (e.g., typing `"exodus"`, `"paul"`, `"genesis"`, `"babylon"`, `"david"`) so `Ctrl+K` jumps both the **camera** and the **timeline year** in a single action!
 5. **Build & Policy Reminder (`AGENTS.md`):**

@@ -1,6 +1,6 @@
 #include "increation/increation_session.hpp"
 #include "increation/landmark_mesh.hpp"
-#include "eatscharted/cartographic_text.hpp"
+#include "encharted/cartographic_text.hpp"
 #include "eatsbits/ui/glyph/vector_font.hpp"
 
 #include <algorithm>
@@ -25,20 +25,20 @@ std::string IncreationSession::formatYear(HistoricalYear year) {
     return std::to_string(year) + " CE";
 }
 
-void IncreationSession::bindToWorld(eatscharted::ChartWorld& world) {
+void IncreationSession::bindToWorld(encharted::ChartWorld& world) {
     world.setEntitiesEnabled(false);
     world.setProceduralStandeesEnabled(false);
     world.setStrategicZoomEnabled(true);
     world.setUseDayNightCycle(false);
     world.setTimeOfDay(0.42f);
-    world.setWeatherType(eatscharted::WeatherType::Clear, 0.0f);
+    world.setWeatherType(encharted::WeatherType::Clear, 0.0f);
     world.setExternalTerrainSampler([this](float wx, float wz) {
         return sampleChartField(wx, wz);
     });
     world.setCustomHudCallback([this, &world](eatsbits::ui::BatchRenderer2D& overlay, float vpW, float vpH) {
         renderTimelineHud(overlay, vpW, vpH, world.activeLod(), world.timeOfDay());
     });
-    world.setCustomChunkOverlayCallback([this](std::vector<eatscharted::ChartVertex>& outVerts,
+    world.setCustomChunkOverlayCallback([this](std::vector<encharted::ChartVertex>& outVerts,
                                                float minX, float maxX, float minZ, float maxZ) {
         emitEmpireOverlaysToChunk(outVerts, minX, maxX, minZ, maxZ);
     });
@@ -67,7 +67,7 @@ bool IncreationSession::loadChronicle(const std::string& filePath, std::string* 
     return chronicle_.loadFromJsonFile(filePath, outError);
 }
 
-bool IncreationSession::loadDem(const std::string& filePath, eatscharted::ChartWorld& world, std::string* outError) {
+bool IncreationSession::loadDem(const std::string& filePath, encharted::ChartWorld& world, std::string* outError) {
     if (!atlas_.loadDemFromFile(filePath, outError)) {
         return false;
     }
@@ -76,7 +76,7 @@ bool IncreationSession::loadDem(const std::string& filePath, eatscharted::ChartW
     return true;
 }
 
-bool IncreationSession::loadClimate(const std::string& filePath, eatscharted::ChartWorld& world, std::string* outError) {
+bool IncreationSession::loadClimate(const std::string& filePath, encharted::ChartWorld& world, std::string* outError) {
     if (!atlas_.loadClimateFromFile(filePath, outError)) {
         return false;
     }
@@ -84,7 +84,7 @@ bool IncreationSession::loadClimate(const std::string& filePath, eatscharted::Ch
     return true;
 }
 
-bool IncreationSession::loadRivers(const std::string& filePath, eatscharted::ChartWorld& world, std::string* outError) {
+bool IncreationSession::loadRivers(const std::string& filePath, encharted::ChartWorld& world, std::string* outError) {
     if (!atlas_.loadRiversFromFile(filePath, outError)) {
         return false;
     }
@@ -319,7 +319,7 @@ bool snapshotsVisuallyEqual(const WorldEpochSnapshot& a, const WorldEpochSnapsho
 
 } // namespace
 
-bool IncreationSession::setYear(HistoricalYear year, eatscharted::ChartWorld& world, bool announceBanner, bool forceRebuild) {
+bool IncreationSession::setYear(HistoricalYear year, encharted::ChartWorld& world, bool announceBanner, bool forceRebuild) {
     const HistoricalYear prevYear = currentYear_;
     currentYear_ = year;
 
@@ -361,7 +361,7 @@ bool IncreationSession::setYear(HistoricalYear year, eatscharted::ChartWorld& wo
     return true;
 }
 
-void IncreationSession::rebuildWorldCustomOverlays(eatscharted::ChartWorld& world) {
+void IncreationSession::rebuildWorldCustomOverlays(encharted::ChartWorld& world) {
     world.clearCustomOverlays();
 
     // 1. Place active historical POIs as 2.5D standees + priority-ordered, collision-aware calligraphic labels
@@ -396,9 +396,9 @@ void IncreationSession::rebuildWorldCustomOverlays(eatscharted::ChartWorld& worl
     auto emitPoiLightAtX = [&](const ResolvedPoi& poi, float px, float y) {
         if (poi.state.tier != SettlementTier::Ruins) {
             world.addPointLight(
-                eatscharted::Vec3f{px, y + 2.5f, poi.worldPos.y - 1.0f},
+                encharted::Vec3f{px, y + 2.5f, poi.worldPos.y - 1.0f},
                 16.0f,
-                eatscharted::Vec3f{1.0f, 0.80f, 0.45f},
+                encharted::Vec3f{1.0f, 0.80f, 0.45f},
                 poi.state.tier == SettlementTier::Metropolis ? 1.45f : 1.15f
             );
         }
@@ -541,9 +541,9 @@ void IncreationSession::rebuildWorldCustomOverlays(eatscharted::ChartWorld& worl
         auto emitPoiBannerAtX = [&](float bx) {
             world.addCustomBanner(
                 poi.state.name,
-                eatscharted::Vec2f{bx - halfSpan, cz},
-                eatscharted::Vec2f{bx,            cz + arch},
-                eatscharted::Vec2f{bx + halfSpan, cz},
+                encharted::Vec2f{bx - halfSpan, cz},
+                encharted::Vec2f{bx,            cz + arch},
+                encharted::Vec2f{bx + halfSpan, cz},
                 letterSize,
                 /*minLod=*/0,
                 /*maxLod=*/maxLod
@@ -569,9 +569,9 @@ void IncreationSession::rebuildWorldCustomOverlays(eatscharted::ChartWorld& worl
         auto emitEmpireBanner = [&](float ax) {
             world.addCustomBanner(
                 emp.displayName,
-                eatscharted::Vec2f{ax - halfSpan, anchor.y + 2.0f},
-                eatscharted::Vec2f{ax,            anchor.y - 3.5f},
-                eatscharted::Vec2f{ax + halfSpan, anchor.y + 2.0f},
+                encharted::Vec2f{ax - halfSpan, anchor.y + 2.0f},
+                encharted::Vec2f{ax,            anchor.y - 3.5f},
+                encharted::Vec2f{ax + halfSpan, anchor.y + 2.0f},
                 3.6f,
                 /*minLod=*/empireMinLod,
                 /*maxLod=*/99
@@ -588,7 +588,7 @@ void IncreationSession::rebuildWorldCustomOverlays(eatscharted::ChartWorld& worl
     }
 }
 
-bool IncreationSession::setShowRegionalLabelsClose(bool enabled, eatscharted::ChartWorld& world) {
+bool IncreationSession::setShowRegionalLabelsClose(bool enabled, encharted::ChartWorld& world) {
     if (showRegionalLabelsClose_ == enabled) return false;
     showRegionalLabelsClose_ = enabled;
     rebuildWorldCustomOverlays(world);
@@ -597,11 +597,11 @@ bool IncreationSession::setShowRegionalLabelsClose(bool enabled, eatscharted::Ch
     return true;
 }
 
-bool IncreationSession::toggleRegionalLabelsClose(eatscharted::ChartWorld& world) {
+bool IncreationSession::toggleRegionalLabelsClose(encharted::ChartWorld& world) {
     return setShowRegionalLabelsClose(!showRegionalLabelsClose_, world);
 }
 
-bool IncreationSession::setShowBorders(bool enabled, eatscharted::ChartWorld& world) {
+bool IncreationSession::setShowBorders(bool enabled, encharted::ChartWorld& world) {
     if (showBorders_ == enabled) return false;
     showBorders_ = enabled;
     world.invalidateChunks();
@@ -609,11 +609,11 @@ bool IncreationSession::setShowBorders(bool enabled, eatscharted::ChartWorld& wo
     return true;
 }
 
-bool IncreationSession::toggleBorders(eatscharted::ChartWorld& world) {
+bool IncreationSession::toggleBorders(encharted::ChartWorld& world) {
     return setShowBorders(!showBorders_, world);
 }
 
-bool IncreationSession::stepYear(int32_t deltaYears, eatscharted::ChartWorld& world) {
+bool IncreationSession::stepYear(int32_t deltaYears, encharted::ChartWorld& world) {
     HistoricalYear next = std::clamp(currentYear_ + deltaYears, -3000, 600);
     if (next == 0) {
         next = (deltaYears > 0) ? 1 : -1;
@@ -630,11 +630,11 @@ bool IncreationSession::stepYear(int32_t deltaYears, eatscharted::ChartWorld& wo
     return rebuilt;
 }
 
-void IncreationSession::setHeroLatLon(LatLon geo, eatscharted::ChartWorld& world) {
+void IncreationSession::setHeroLatLon(LatLon geo, encharted::ChartWorld& world) {
     const Vec2f pos = atlas_.projection().latLonToWorld(geo);
     const auto sample = sampleChartField(pos.x, pos.y);
     const float y = std::max(0.15f, sample.elevation);
-    world.hero().pos = eatscharted::Vec3f{pos.x, y, pos.y};
+    world.hero().pos = encharted::Vec3f{pos.x, y, pos.y};
     auto& cam = world.camera();
     const float camHeight = world.isStrategicZoomEnabled()
         ? (28.0f * std::pow(2400.0f / 28.0f, cam.atlasZoom))
@@ -643,10 +643,10 @@ void IncreationSession::setHeroLatLon(LatLon geo, eatscharted::ChartWorld& world
         ? (camHeight * std::lerp(0.89f, 0.12f, std::pow(cam.atlasZoom, 0.72f)))
         : std::lerp(25.0f, 22.0f, cam.atlasZoom);
     cam.target = world.hero().pos;
-    cam.position = eatscharted::Vec3f{pos.x, y + camHeight, pos.y - camBackZ};
+    cam.position = encharted::Vec3f{pos.x, y + camHeight, pos.y - camBackZ};
 }
 
-bool IncreationSession::enforceWorldBoundsAndWrap(eatscharted::ChartWorld& world) {
+bool IncreationSession::enforceWorldBoundsAndWrap(encharted::ChartWorld& world) {
     const auto& proj = atlas_.projection();
     bool wrapped = false;
 
@@ -681,14 +681,14 @@ bool IncreationSession::enforceWorldBoundsAndWrap(eatscharted::ChartWorld& world
     return wrapped;
 }
 
-bool IncreationSession::fastTravelToPoiIndex(size_t index, eatscharted::ChartWorld& world) {
+bool IncreationSession::fastTravelToPoiIndex(size_t index, encharted::ChartWorld& world) {
     if (index >= activeSnapshot_.activePois.size()) {
         return false;
     }
     const auto& poi = activeSnapshot_.activePois[index];
     const auto sample = sampleChartField(poi.worldPos.x, poi.worldPos.y);
     const float y = std::max(0.15f, sample.elevation);
-    world.hero().pos = eatscharted::Vec3f{poi.worldPos.x, y, poi.worldPos.y};
+    world.hero().pos = encharted::Vec3f{poi.worldPos.x, y, poi.worldPos.y};
 
     // Snap camera immediately to the destination city so fast-travel feels instantaneous
     auto& cam = world.camera();
@@ -699,7 +699,7 @@ bool IncreationSession::fastTravelToPoiIndex(size_t index, eatscharted::ChartWor
         ? (camHeight * std::lerp(0.89f, 0.12f, std::pow(cam.atlasZoom, 0.72f)))
         : std::lerp(25.0f, 22.0f, cam.atlasZoom);
     cam.target = world.hero().pos;
-    cam.position = eatscharted::Vec3f{poi.worldPos.x, y + camHeight, poi.worldPos.y - camBackZ};
+    cam.position = encharted::Vec3f{poi.worldPos.x, y + camHeight, poi.worldPos.y - camBackZ};
 
     world.rebuildWorldGeometry(world.hero().pos.x, world.hero().pos.z);
     world.triggerLocaleDiscovery(poi.state.name, poi.state.subtitle + " (" + formatYear(currentYear_) + ")");
@@ -707,7 +707,7 @@ bool IncreationSession::fastTravelToPoiIndex(size_t index, eatscharted::ChartWor
     return true;
 }
 
-bool IncreationSession::fastTravelToPoiId(const std::string& poiId, eatscharted::ChartWorld& world) {
+bool IncreationSession::fastTravelToPoiId(const std::string& poiId, encharted::ChartWorld& world) {
     for (size_t i = 0; i < activeSnapshot_.activePois.size(); ++i) {
         if (activeSnapshot_.activePois[i].id == poiId) {
             const bool ok = fastTravelToPoiIndex(i, world);
@@ -718,7 +718,7 @@ bool IncreationSession::fastTravelToPoiId(const std::string& poiId, eatscharted:
     return false;
 }
 
-bool IncreationSession::jumpToEvent(const HistoricalEvent& ev, eatscharted::ChartWorld& world) {
+bool IncreationSession::jumpToEvent(const HistoricalEvent& ev, encharted::ChartWorld& world) {
     setYear(ev.year, world, false);
     if (!ev.poiId.empty() && fastTravelToPoiId(ev.poiId, world)) {
         // Teleported directly to the event's active POI
@@ -733,7 +733,7 @@ bool IncreationSession::jumpToEvent(const HistoricalEvent& ev, eatscharted::Char
     return true;
 }
 
-bool IncreationSession::jumpToJourney(const TradeRouteEdge& route, eatscharted::ChartWorld& world) {
+bool IncreationSession::jumpToJourney(const TradeRouteEdge& route, encharted::ChartWorld& world) {
     const HistoricalYear jumpYear = (currentYear_ >= route.startYear && currentYear_ <= route.endYear)
                                         ? currentYear_
                                         : route.startYear;
@@ -803,7 +803,7 @@ void IncreationSession::rebuildEmpireOverlays() {
     }
 }
 
-void IncreationSession::emitEmpireOverlaysToChunk(std::vector<eatscharted::ChartVertex>& outVerts,
+void IncreationSession::emitEmpireOverlaysToChunk(std::vector<encharted::ChartVertex>& outVerts,
                                                   float minX, float maxX, float minZ, float maxZ) const {
     const float chunkSpan   = std::max(32.0f, maxX - minX);
     const float lodFactor   = std::max(1.0f, chunkSpan / 32.0f);
@@ -814,9 +814,9 @@ void IncreationSession::emitEmpireOverlaysToChunk(std::vector<eatscharted::Chart
         const float shifts[3] = {0.0f, -proj.worldWidth, proj.worldWidth};
         const int shiftCount = wrapLon ? 3 : 1;
 
-        auto makeVert = [&](Vec2f p, float yOff, uint32_t packedRgb, uint32_t flags, float edgeBlend = 0.0f) noexcept -> eatscharted::ChartVertex {
+        auto makeVert = [&](Vec2f p, float yOff, uint32_t packedRgb, uint32_t flags, float edgeBlend = 0.0f) noexcept -> encharted::ChartVertex {
             const float elev = std::max(0.02f, sampleChartField(p.x, p.y).elevation);
-            eatscharted::ChartVertex v{};
+            encharted::ChartVertex v{};
             v.pos[0] = p.x;
             v.pos[1] = elev + yOff;
             v.pos[2] = p.y;
@@ -912,7 +912,7 @@ void IncreationSession::emitEmpireOverlaysToChunk(std::vector<eatscharted::Chart
                             const Vec2f w2 = p1 + inward * washWidth;
                             const Vec2f w3 = p1;
                             emitQuad(w0, w1, w2, w3, washYOff, ov.packedRgb,
-                                     eatscharted::ChartFlags::IsMapBanner | eatscharted::ChartFlags::IsTerritoryWash,
+                                     encharted::ChartFlags::IsMapBanner | encharted::ChartFlags::IsTerritoryWash,
                                      0.0f, 1.0f, 1.0f, 0.0f);
                         }
 
@@ -926,7 +926,7 @@ void IncreationSession::emitEmpireOverlaysToChunk(std::vector<eatscharted::Chart
                                 const float hw = isDot ? (borderHalfW * 1.15f) : borderHalfW;
                                 const Vec2f perp{-dir.y * hw, dir.x * hw};
                                 emitQuad(p0 - perp, p0 + perp, p1 + perp, p1 - perp, borderYOff, ov.packedRgb,
-                                         eatscharted::ChartFlags::IsMapBanner | eatscharted::ChartFlags::IsTerritoryBorder);
+                                         encharted::ChartFlags::IsMapBanner | encharted::ChartFlags::IsTerritoryBorder);
                             }
                         }
                     }
@@ -938,15 +938,15 @@ void IncreationSession::emitEmpireOverlaysToChunk(std::vector<eatscharted::Chart
 
     // 3. Curved white vector river names aligned with each river's direction (LOD 0 & LOD 1 only)
     if (chunkSpan < 256.0f && !riverBanners_.empty()) {
-        eatscharted::CartographicPathText::ElevationSampler elevSampler = [this](float x, float z) {
+        encharted::CartographicPathText::ElevationSampler elevSampler = [this](float x, float z) {
             return sampleChartField(x, z).elevation;
         };
         for (const auto& rb : riverBanners_) {
             if (rb.maxX < minX || rb.minX > maxX || rb.maxZ < minZ || rb.minZ > maxZ) {
                 continue;
             }
-            auto path = eatscharted::CartographicPathText::generateBezierPath(rb.p0, rb.p1, rb.p2, 48);
-            eatscharted::CartographicPathText::emitTextAlongPath(
+            auto path = encharted::CartographicPathText::generateBezierPath(rb.p0, rb.p1, rb.p2, 48);
+            encharted::CartographicPathText::emitTextAlongPath(
                 rb.text,
                 path,
                 rb.letterSize,
@@ -1111,8 +1111,8 @@ void IncreationSession::rebuildRiverBanners() {
         considerChain(cleanName, river.baseWidthMeters, chain);
     }
 
-    auto emitBanner = [&](const std::string& text, eatscharted::Vec2f p0, eatscharted::Vec2f p1,
-                          eatscharted::Vec2f p2, float letterSize) {
+    auto emitBanner = [&](const std::string& text, encharted::Vec2f p0, encharted::Vec2f p1,
+                          encharted::Vec2f p2, float letterSize) {
         const float pad = letterSize * 2.2f + 2.0f;
         CachedRiverBanner rb{};
         rb.text = text;
@@ -1192,9 +1192,9 @@ void IncreationSession::rebuildRiverBanners() {
                 off.x *= (maxOff / offLen);
                 off.y *= (maxOff / offLen);
             }
-            const eatscharted::Vec2f p0{a.x, a.y};
-            const eatscharted::Vec2f p1{mid.x + off.x * 2.0f, mid.y + off.y * 2.0f};
-            const eatscharted::Vec2f p2{b.x, b.y};
+            const encharted::Vec2f p0{a.x, a.y};
+            const encharted::Vec2f p1{mid.x + off.x * 2.0f, mid.y + off.y * 2.0f};
+            const encharted::Vec2f p2{b.x, b.y};
 
             emitBanner(name, p0, p1, p2, letterSize);
             if (wrapLon) {
@@ -1220,7 +1220,7 @@ const TimelineZoomRange& IncreationSession::timelineZoomRange(int idx) noexcept 
     return kRanges[std::clamp(idx, 0, kTimelineZoomCount - 1)];
 }
 
-bool IncreationSession::setTimelineZoomIndex(int idx, eatscharted::ChartWorld& world, bool jumpIfOutOfRange) {
+bool IncreationSession::setTimelineZoomIndex(int idx, encharted::ChartWorld& world, bool jumpIfOutOfRange) {
     const int clamped = std::clamp(idx, 0, kTimelineZoomCount - 1);
     timelineZoomIdx_ = clamped;
     const auto& r = timelineZoomRange(clamped);
@@ -1300,7 +1300,7 @@ float IncreationSession::timeOfDayFromSliderX(float x, float vpW, float vpH) noe
     return std::clamp((x - s.trackX0) / span, 0.0f, 0.999f);
 }
 
-void IncreationSession::cycleTimeOfDayPreset(eatscharted::ChartWorld& world) {
+void IncreationSession::cycleTimeOfDayPreset(encharted::ChartWorld& world) {
     static constexpr float kPresets[] = {0.50f, 0.75f, 0.00f, 0.25f};
     static constexpr const char* kNames[] = {"NOON (12:00)", "GOLDEN DUSK (18:00)", "STARLIT NIGHT (00:00)", "GOLDEN DAWN (06:00)"};
     const float cur = world.timeOfDay();
@@ -1361,7 +1361,7 @@ void IncreationSession::inspectJourney(const TradeRouteEdge& route) {
     card_.secondary.clear();
 }
 
-void IncreationSession::inspectNearestPoiToHero(const eatscharted::ChartWorld& world) {
+void IncreationSession::inspectNearestPoiToHero(const encharted::ChartWorld& world) {
     const float hx = world.hero().pos.x;
     const float hz = world.hero().pos.z;
     const auto& proj = atlas_.projection();
@@ -1381,7 +1381,7 @@ void IncreationSession::inspectNearestPoiToHero(const eatscharted::ChartWorld& w
     }
 }
 
-bool IncreationSession::tryInspectMapClick(float mx, float my, float vpW, float vpH, const eatscharted::ChartWorld& world) {
+bool IncreationSession::tryInspectMapClick(float mx, float my, float vpW, float vpH, const encharted::ChartWorld& world) {
     const auto& cam = world.camera();
     const float fx = cam.target.x - cam.position.x;
     const float fy = cam.target.y - cam.position.y;
@@ -1413,15 +1413,15 @@ bool IncreationSession::tryInspectMapClick(float mx, float my, float vpW, float 
     if (dLen < 1e-4f) return false;
     dx /= dLen; dy /= dLen; dz /= dLen;
 
-    eatscharted::Vec3f hitPos{};
+    encharted::Vec3f hitPos{};
     const float maxRayDist = std::max(420.0f, cam.position.y * 3.0f);
-    const auto hit = world.raycast(cam.position, eatscharted::Vec3f{dx, dy, dz}, maxRayDist);
+    const auto hit = world.raycast(cam.position, encharted::Vec3f{dx, dy, dz}, maxRayDist);
     if (hit.hit) {
         hitPos = hit.position;
     } else if (std::abs(dy) > 1e-4f) {
         const float tPlane = -cam.position.y / dy;
         if (tPlane <= 0.0f) return false;
-        hitPos = eatscharted::Vec3f{cam.position.x + dx * tPlane, 0.0f, cam.position.z + dz * tPlane};
+        hitPos = encharted::Vec3f{cam.position.x + dx * tPlane, 0.0f, cam.position.z + dz * tPlane};
     } else {
         return false;
     }
@@ -1447,7 +1447,7 @@ bool IncreationSession::tryInspectMapClick(float mx, float my, float vpW, float 
     return false;
 }
 
-void IncreationSession::updateMapHover(float mx, float my, float vpW, float vpH, const eatscharted::ChartWorld& world) {
+void IncreationSession::updateMapHover(float mx, float my, float vpW, float vpH, const encharted::ChartWorld& world) {
     hoverTooltip_.visible = false;
     if (activeSnapshot_.activePois.empty()) return;
 
@@ -1515,7 +1515,7 @@ void IncreationSession::updateMapHover(float mx, float my, float vpW, float vpH,
     hoverTooltip_.badge = bestPoi->state.scriptureRef;
 }
 
-bool IncreationSession::fastTravelToMapClick(float mx, float my, float vpW, float vpH, eatscharted::ChartWorld& world) {
+bool IncreationSession::fastTravelToMapClick(float mx, float my, float vpW, float vpH, encharted::ChartWorld& world) {
     const auto& cam = world.camera();
     const float fx = cam.target.x - cam.position.x;
     const float fy = cam.target.y - cam.position.y;
@@ -1554,7 +1554,7 @@ bool IncreationSession::fastTravelToMapClick(float mx, float my, float vpW, floa
     const float hitZ = cam.position.z + dz * tPlane;
     const auto s = sampleChartField(hitX, hitZ);
     const float y = std::max(0.15f, s.elevation);
-    world.hero().pos = eatscharted::Vec3f{hitX, y, hitZ};
+    world.hero().pos = encharted::Vec3f{hitX, y, hitZ};
     world.hero().isSailing = (s.sdfCoast < -0.45f);
     enforceWorldBoundsAndWrap(world);
     return true;
@@ -1574,7 +1574,7 @@ bool IncreationSession::handleChronicleCardClick(float mx, float my, float vpW, 
     return (mx >= cardX && mx <= cardX + cardW && my >= cardY && my <= cardY + 186.0f);
 }
 
-bool IncreationSession::setElevationReliefMode(bool enabled, eatscharted::ChartWorld& world) {
+bool IncreationSession::setElevationReliefMode(bool enabled, encharted::ChartWorld& world) {
     if (elevationReliefMode_ == enabled) {
         return false;
     }
@@ -1590,7 +1590,7 @@ bool IncreationSession::setElevationReliefMode(bool enabled, eatscharted::ChartW
     return true;
 }
 
-bool IncreationSession::toggleElevationReliefMode(eatscharted::ChartWorld& world) {
+bool IncreationSession::toggleElevationReliefMode(encharted::ChartWorld& world) {
     return setElevationReliefMode(!elevationReliefMode_, world);
 }
 
@@ -1708,7 +1708,7 @@ void IncreationSession::renderTimelineHud(eatsbits::ui::BatchRenderer2D& overlay
     }
 
     // Controls hint + active Multi-LOD scale badge on the right
-    const std::string hint = std::string("[") + eatscharted::ChartWorld::lodTierName(activeLod) + "] " +
+    const std::string hint = std::string("[") + encharted::ChartWorld::lodTierName(activeLod) + "] " +
                              "B: Borders | R: Regions | M: " +
                              (elevationReliefMode_ ? "Relief" : "Parchment") +
                              " | Shift+Click: Go";
@@ -1844,21 +1844,21 @@ void IncreationSession::renderTimelineHud(eatsbits::ui::BatchRenderer2D& overlay
     }
 }
 
-eatscharted::ChartFieldSample IncreationSession::sampleChartField(float wx, float wz) const noexcept {
+encharted::ChartFieldSample IncreationSession::sampleChartField(float wx, float wz) const noexcept {
     const EarthFieldSample earth = atlas_.sampleAt(Vec2f{wx, wz}, currentYear_, &activeSnapshot_.activeMutations);
 
-    eatscharted::ChartFieldSample out{};
+    encharted::ChartFieldSample out{};
     out.elevation = earth.elevation;
     out.sdfCoast = earth.sdfCoast;
     out.sdfRiver = earth.sdfRiver;
     out.riverWidth = earth.riverWidth;
-    out.biomePrimary = static_cast<eatscharted::BiomeId>(earth.biome);
+    out.biomePrimary = static_cast<encharted::BiomeId>(earth.biome);
     out.biomeSecondary = out.biomePrimary;
     out.biomeBlend = 0.0f;
-    out.flags = (earth.sdfCoast <= 0.0f) ? eatscharted::ChartFlags::IsWater : eatscharted::ChartFlags::None;
+    out.flags = (earth.sdfCoast <= 0.0f) ? encharted::ChartFlags::IsWater : encharted::ChartFlags::None;
 
     if (elevationReliefMode_) {
-        out.flags |= eatscharted::ChartFlags::IsElevationRelief;
+        out.flags |= encharted::ChartFlags::IsElevationRelief;
         // Encode smooth climate aridity (0 = fertile green, 1 = desert sand) into vs_world's aridFactor
         // so deserts & fertile valleys blend organically across the hypsometric relief ramp.
         if (earth.sdfCoast > 0.0f &&
@@ -1866,8 +1866,8 @@ eatscharted::ChartFieldSample IncreationSession::sampleChartField(float wx, floa
             earth.biome != BiomeId::SnowyTundra &&
             earth.biome != BiomeId::CalamityBlight) {
             const float aridT = std::clamp((0.46f - earth.moisture01) / (0.46f - 0.16f), 0.0f, 1.0f);
-            out.biomePrimary = eatscharted::BiomeId::LushMeadow;
-            out.biomeSecondary = eatscharted::BiomeId::AridSteppe;
+            out.biomePrimary = encharted::BiomeId::LushMeadow;
+            out.biomeSecondary = encharted::BiomeId::AridSteppe;
             out.biomeBlend = aridT * aridT * (3.0f - 2.0f * aridT);
         }
     }
@@ -1909,8 +1909,8 @@ eatscharted::ChartFieldSample IncreationSession::sampleChartField(float wx, floa
     return out;
 }
 
-void IncreationSession::registerScriptBindings(eatscharted::ChartScriptEngine& scriptEngine,
-                                               eatscharted::ChartWorld& world) {
+void IncreationSession::registerScriptBindings(encharted::ChartScriptEngine& scriptEngine,
+                                               encharted::ChartWorld& world) {
     using eatsbits::eatscript::Value;
     using eatsbits::eatscript::resolveArg;
 

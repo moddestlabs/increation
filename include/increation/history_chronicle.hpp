@@ -125,7 +125,7 @@ struct HistoricalTerrainMutation {
 };
 
 /**
- * Resolved snapshot for a specific HistoricalYear, ready to feed Eatscharted's
+ * Resolved snapshot for a specific HistoricalYear, ready to feed Encharted's
  * standee renderer, road router, and calligraphic banner layout.
  */
 struct ResolvedPoi {
