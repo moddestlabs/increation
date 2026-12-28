@@ -3613,8 +3613,24 @@ static void renderSingleFrame(ChartLoopContext& l) {
     if (dt > 0.1f) dt = 0.1f;
     l.lastTime = now;
 
+#if defined(__EMSCRIPTEN__)
+    double cssW = 0.0, cssH = 0.0;
+    emscripten_get_element_css_size("#canvas", &cssW, &cssH);
+    const double dpr = std::clamp(emscripten_get_device_pixel_ratio(), 1.0, 2.0);
+    int fbW = static_cast<int>(std::round(cssW * dpr));
+    int fbH = static_cast<int>(std::round(cssH * dpr));
+    if (fbW > 0 && fbH > 0) {
+        int curW = 0, curH = 0;
+        emscripten_get_canvas_element_size("#canvas", &curW, &curH);
+        if (curW != fbW || curH != fbH) {
+            emscripten_set_canvas_element_size("#canvas", fbW, fbH);
+            glfwSetWindowSize(l.window, fbW, fbH);
+        }
+    }
+#else
     int fbW = 0, fbH = 0;
     glfwGetFramebufferSize(l.window, &fbW, &fbH);
+#endif
     if (fbW > 0 && fbH > 0 && (static_cast<uint32_t>(fbW) != l.ctx->targetWidth || static_cast<uint32_t>(fbH) != l.ctx->targetHeight)) {
         l.ctx->configureSurface(static_cast<uint32_t>(fbW), static_cast<uint32_t>(fbH));
         l.ctx->reallocateViewportTargets(static_cast<uint32_t>(fbW), static_cast<uint32_t>(fbH));
@@ -3934,6 +3950,19 @@ int ChartRenderer::runInteractiveWindow(
         return 1;
     }
 
+#if defined(__EMSCRIPTEN__)
+    {
+        double cssW = 0.0, cssH = 0.0;
+        emscripten_get_element_css_size("#canvas", &cssW, &cssH);
+        const double dpr = std::clamp(emscripten_get_device_pixel_ratio(), 1.0, 2.0);
+        if (cssW > 1.0 && cssH > 1.0) {
+            width  = static_cast<uint32_t>(std::max(1.0, std::round(cssW * dpr)));
+            height = static_cast<uint32_t>(std::max(1.0, std::round(cssH * dpr)));
+            emscripten_set_canvas_element_size("#canvas", static_cast<int>(width), static_cast<int>(height));
+        }
+    }
+#endif
+
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     GLFWwindow* window = glfwCreateWindow(static_cast<int>(width), static_cast<int>(height),
         "Encharted - 2.5D Living Cartography Engine (Perilous Shores x Cat Quest)", nullptr, nullptr);
@@ -4027,6 +4056,43 @@ int ChartRenderer::runInteractiveWindow(
     glfwTerminate();
     return 0;
 #endif
+}
+
+void ChartRenderer::setTouchMove(float moveX, float moveZ, bool sprintOrDodge) {
+    if (s_activeLoop) {
+        s_activeLoop->touchMoveX = std::clamp(moveX, -1.0f, 1.0f);
+        s_activeLoop->touchMoveZ = std::clamp(moveZ, -1.0f, 1.0f);
+        s_activeLoop->touchSprintOrDodge = sprintOrDodge;
+    }
+}
+
+void ChartRenderer::addAtlasZoom(float deltaZoom) {
+    if (s_activeLoop) {
+        s_activeLoop->targetAtlasZoom = std::clamp(s_activeLoop->targetAtlasZoom + deltaZoom, 0.0f, 1.0f);
+        s_activeLoop->atlasMode = (s_activeLoop->targetAtlasZoom >= 0.25f);
+    }
+}
+
+void ChartRenderer::panWorldByScreenDelta(float dxCssPx, float dyCssPx, float viewportHeightCssPx) {
+    if (!s_activeLoop || !s_activeLoop->world || s_activeLoop->world->isInputCaptured()) return;
+    auto& w = *s_activeLoop->world;
+    const auto& cam = w.camera();
+    float camHeight = 28.0f;
+    if (w.isStrategicZoomEnabled()) {
+        camHeight = 28.0f * std::pow(2400.0f / 28.0f, cam.atlasZoom);
+    } else {
+        camHeight = std::lerp(28.0f, 155.0f, cam.atlasZoom);
+    }
+    const float fovRad = cam.fovDegrees * (3.1415926535f / 180.0f);
+    const float worldSpanY = 2.0f * camHeight * std::tan(fovRad * 0.5f);
+    const float worldPerPx = worldSpanY / std::max(1.0f, viewportHeightCssPx);
+    if (std::abs(dxCssPx) > 0.01f || std::abs(dyCssPx) > 0.01f) {
+        w.hero().pos.x -= dxCssPx * worldPerPx;
+        w.hero().pos.z += dyCssPx * worldPerPx;
+        const auto s = w.sampleField(w.hero().pos.x, w.hero().pos.z);
+        w.hero().pos.y = std::max(0.0f, s.elevation);
+        w.hero().isSailing = (s.sdfCoast < -0.45f && (s.flags & ChartFlags::IsBridge) == 0u);
+    }
 }
 
 #if defined(__EMSCRIPTEN__)

@@ -60,6 +60,11 @@ public:
         uint32_t height,
         const uint8_t* rgbaPixels
     );
+
+    // Zero-DOM touch navigation hooks (virtual gamepad, pinch zoom, multi-touch pan)
+    static void setTouchMove(float moveX, float moveZ, bool sprintOrDodge = false);
+    static void addAtlasZoom(float deltaZoom);
+    static void panWorldByScreenDelta(float dxCssPx, float dyCssPx, float viewportHeightCssPx);
 };
 
 } // namespace encharted
