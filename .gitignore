@@ -36,3 +36,7 @@ __pycache__/
 *.d
 *.pdb
 *.lib
+
+# Preserve bundled desktop WebGPU runtime libraries
+!third_party/encharted/third_party/wgpu/lib/wgpu_native.dll
+!third_party/encharted/third_party/wgpu/lib/wgpu_native.dll.lib

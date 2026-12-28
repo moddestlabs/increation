@@ -27,25 +27,8 @@ target_include_directories(increation_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# 2. Encharted 2.5D Living Cartography Engine & WebGPU Renderer (sibling repo)
-if(NOT DEFINED ENCHARTED_DIR OR "${ENCHARTED_DIR}" STREQUAL "")
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../encharted/include/eatsbits/ui/glyph/terminus_aa_font.hpp")
-        set(_DEFAULT_ENCHARTED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../encharted")
-    else()
-        file(GLOB _SIBLING_CMAKES "${CMAKE_CURRENT_SOURCE_DIR}/../*/CMakeLists.txt")
-        foreach(_SC ${_SIBLING_CMAKES})
-            get_filename_component(_SDIR "${_SC}" DIRECTORY)
-            if(EXISTS "${_SDIR}/include/encharted/chart_world.hpp" AND EXISTS "${_SDIR}/include/eatsbits/ui/glyph/terminus_aa_font.hpp")
-                set(_DEFAULT_ENCHARTED_DIR "${_SDIR}")
-                break()
-            endif()
-        endforeach()
-        if(NOT DEFINED _DEFAULT_ENCHARTED_DIR)
-            set(_DEFAULT_ENCHARTED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../encharted")
-        endif()
-    endif()
-endif()
-set(ENCHARTED_DIR "${_DEFAULT_ENCHARTED_DIR}" CACHE PATH "Path to sibling Encharted repository")
+# 2. Bundled Encharted 2.5D Living Cartography Engine & WebGPU Renderer
+set(ENCHARTED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/encharted" CACHE PATH "Path to bundled Encharted engine")
 option(INCREATION_BUILD_APP "Build interactive Increation application linked against Encharted" ON)
 
 if(INCREATION_BUILD_APP AND EXISTS "${ENCHARTED_DIR}/CMakeLists.txt")

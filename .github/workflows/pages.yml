@@ -23,14 +23,6 @@ jobs:
       - name: Checkout Increation
         uses: actions/checkout@v4
         with:
-          path: increation
-          submodules: recursive
-
-      - name: Checkout Encharted Engine
-        uses: actions/checkout@v4
-        with:
-          repository: maddestlabs/encharted
-          path: encharted
           submodules: recursive
 
       - name: Install build tools
@@ -48,23 +40,22 @@ jobs:
 
       - name: Configure CMake with Emscripten
         run: |
-          emcmake cmake -B increation/build-web -S increation -G Ninja \
+          emcmake cmake -B build-web -S . -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_TESTING=OFF \
-            -DENCHARTED_DIR=${{ github.workspace }}/encharted
+            -DBUILD_TESTING=OFF
 
       - name: Build Zero-DOM WebAssembly & WebGPU target
         run: |
-          cmake --build increation/build-web --target increation --config Release
+          cmake --build build-web --target increation --config Release
 
       - name: Assemble GitHub Pages distribution
         run: |
           mkdir -p _site
-          cp increation/build-web/index.html _site/
-          cp increation/build-web/increation.html _site/
-          cp increation/build-web/increation.js _site/
-          cp increation/build-web/increation.wasm _site/
-          cp increation/build-web/increation.data _site/
+          cp build-web/index.html _site/
+          cp build-web/increation.html _site/
+          cp build-web/increation.js _site/
+          cp build-web/increation.wasm _site/
+          cp build-web/increation.data _site/
           touch _site/.nojekyll
 
       - name: Upload Pages artifact
