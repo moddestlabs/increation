@@ -146,8 +146,8 @@ Write-Host "`n[+] Web build successful!" -ForegroundColor Green
 # Payload & Binary Size Analysis (Raw vs Gzip Wire Transfer)
 # ------------------------------------------------------------------
 $webArtifacts = @(
-    @{ Name = "increation.wasm"; Desc = "WASM 2.5D Earth-History & Encharted Engine" },
-    @{ Name = "increation.data"; Desc = "Preloaded Global DEM/Climate/Rivers & Chronicle" },
+    @{ Name = "increation.wasm"; Desc = "WASM True-Scale WebGPU Cartographic Engine" },
+    @{ Name = "increation.data"; Desc = "Preloaded WGSL Shaders, Fonts, Earth Globe & Chronicle" },
     @{ Name = "increation.js";   Desc = "Emscripten & emdawnwebgpu Runtime Bridge" },
     @{ Name = "index.html";      Desc = "Zero-DOM Full-Canvas WebGPU Host" }
 )
@@ -202,13 +202,12 @@ if os.path.exists(web_dir):
 
 class CustomHandler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
-        self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
-        self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
+        self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
 
 socketserver.TCPServer.allow_reuse_address = True
 with socketserver.TCPServer(('', $Port), CustomHandler) as httpd:
-    print('Serving HTTP on 0.0.0.0 port $Port with COOP/COEP headers...', flush=True)
+    print('Serving HTTP on 0.0.0.0 port $Port...', flush=True)
     httpd.serve_forever()
 "@
 

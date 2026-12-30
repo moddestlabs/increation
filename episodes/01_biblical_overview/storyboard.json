@@ -1,0 +1,91 @@
+{
+  "slug": "01_biblical_overview",
+  "title": "From Ur to Galilee — 2,000 Years of Biblical Geography",
+  "style": "map-explainer",
+  "chronicle_path": "data/biblical_world_chronicle.json",
+  "default_year": -2000,
+  "show_year_badge": true,
+  "source_line": "Elevation: AWS Terrain Tiles  |  Imagery: Sentinel-2 Cloudless 2016 (EOX, CC BY 4.0)  |  Relief x3  |  Routes schematic",
+  "beats": [
+    {
+      "id": "01_orbit_approach",
+      "chapter": "The Ancient Near East",
+      "historical_year": -2000,
+      "narration": "Across the Fertile Crescent, from the rivers of Mesopotamia to the hills of Canaan, geography shaped every chapter of the biblical story.",
+      "subtitle": "From Mesopotamia to Canaan — geography shaped every chapter of the biblical story.",
+      "pad_sec": 1.0,
+      "camera": {
+        "lat": 32.0,
+        "lon": 38.0,
+        "altitude_m": 4800000.0,
+        "pitch_deg": 78.0,
+        "yaw_deg": 0.0,
+        "globe_blend": 1.0
+      }
+    },
+    {
+      "id": "02_ur_abraham",
+      "chapter": "Abraham's Journey (2000 BCE)",
+      "historical_year": -2000,
+      "narration": "Around two thousand B.C., Abraham departs Ur of the Chaldees, following the Euphrates arc north to Haran before descending into Canaan.",
+      "subtitle": "c. 2000 BCE: Abraham departs Ur along the Euphrates toward Haran and Canaan.",
+      "pad_sec": 1.0,
+      "camera": {
+        "lat": 31.8,
+        "lon": 42.0,
+        "altitude_m": 950000.0,
+        "pitch_deg": 52.0,
+        "yaw_deg": -8.0,
+        "globe_blend": 0.0
+      }
+    },
+    {
+      "id": "03_united_monarchy",
+      "chapter": "Jerusalem & Solomon's Temple (960 BCE)",
+      "historical_year": -960,
+      "narration": "A millennium later, Jerusalem stands at the ridge of the Judean highlands, bridging the trade arteries between Egypt, Phoenicia, and Mesopotamia.",
+      "subtitle": "960 BCE: Jerusalem anchors the Judean ridge between Egypt and Mesopotamia.",
+      "pad_sec": 1.0,
+      "camera": {
+        "lat": 31.7767,
+        "lon": 35.2345,
+        "altitude_m": 420000.0,
+        "pitch_deg": 48.0,
+        "yaw_deg": 6.0,
+        "globe_blend": 0.0
+      }
+    },
+    {
+      "id": "04_babylonian_exile",
+      "chapter": "The Babylonian Exile (586 BCE)",
+      "historical_year": -586,
+      "narration": "In five eighty-six B.C., the Neo-Babylonian empire sweeps west across the Levant, carrying Judah's exiles back to the waters of Babylon.",
+      "subtitle": "586 BCE: The Neo-Babylonian Empire spans from the Persian Gulf to Judah.",
+      "pad_sec": 1.0,
+      "camera": {
+        "lat": 32.5,
+        "lon": 39.5,
+        "altitude_m": 1100000.0,
+        "pitch_deg": 55.0,
+        "yaw_deg": 0.0,
+        "globe_blend": 0.0
+      }
+    },
+    {
+      "id": "05_galilee_first_century",
+      "chapter": "First-Century Galilee (30 CE)",
+      "historical_year": 30,
+      "narration": "By the first century A.D., under Roman rule, our camera descends into the rift basin of the Sea of Galilee, two hundred meters below sea level.",
+      "subtitle": "30 CE: Descending into the Sea of Galilee rift basin under Roman Judea.",
+      "pad_sec": 1.2,
+      "camera": {
+        "lat": 32.82,
+        "lon": 35.58,
+        "altitude_m": 42000.0,
+        "pitch_deg": 44.0,
+        "yaw_deg": 18.0,
+        "globe_blend": 0.0
+      }
+    }
+  ]
+}

@@ -1,665 +1,1025 @@
-#include "increation/increation_session.hpp"
-#include "increation/command_palette.hpp"
-#include "encharted/audio_foley.hpp"
-#include "encharted/chart_renderer.hpp"
-#include <GLFW/glfw3.h>
-#include <algorithm>
-#include <cmath>
-#include <filesystem>
-#include <iostream>
-#include <string>
-#if defined(__EMSCRIPTEN__)
+#ifndef __EMSCRIPTEN__
+#include "core/audio_mixer.hpp"
+#include "core/video_exporter.hpp"
+#endif
+#include "core/map_controller.hpp"
+#include "core/timeline.hpp"
+#include "core/wgpu_context.hpp"
+#include "increation/chronicle_bridge.hpp"
+#include "render/cross_section_pass.hpp"
+#include "render/globe_pass.hpp"
+#include "render/overlay_pass.hpp"
+#include "render/postfx_pass.hpp"
+#include "render/ribbon_pass.hpp"
+#include "render/terrain_pass.hpp"
+#include "render/tile_terrain_pass.hpp"
+#include "text/text_engine.hpp"
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
 #include <emscripten/html5.h>
+#elif defined(_WIN32)
+#include <windows.h>
 #endif
 
-int main(int argc, char** argv) {
-#if !defined(__EMSCRIPTEN__)
-    // Ensure working directory resolves scenes/ and data/ even when launched from build/Release/
-    {
-        namespace fs = std::filesystem;
-        auto hasProjectData = [](const fs::path& dir) {
-            return fs::exists(dir / "data" / "biblical_world_chronicle.json") ||
-                   fs::exists(dir / "data" / "mediterranean_chronicle.json");
-        };
-        if (!hasProjectData(fs::current_path())) {
-            fs::path exeDir = (argc > 0 && argv[0]) ? fs::weakly_canonical(fs::path(argv[0])).parent_path() : fs::current_path();
-            const fs::path candidates[] = {
-                fs::current_path().parent_path(),
-                fs::current_path().parent_path().parent_path(),
-                exeDir,
-                exeDir.parent_path(),
-                exeDir.parent_path().parent_path()
-            };
-            for (const auto& c : candidates) {
-                if (!c.empty() && hasProjectData(c)) {
-                    fs::current_path(c);
-                    break;
+#include <GLFW/glfw3.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <functional>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+
+fs::path getExecutableDir(const char* argv0) {
+#ifdef _WIN32
+    std::wstring buf(MAX_PATH, L'\0');
+    DWORD len = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
+    while (len == buf.size() && GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
+        buf.resize(buf.size() * 2);
+        len = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
+    }
+    if (len > 0) {
+        buf.resize(len);
+        return fs::path(buf).parent_path();
+    }
+#endif
+    if (argv0 && argv0[0] != '\0') {
+        std::error_code ec;
+        fs::path p = fs::weakly_canonical(fs::path(argv0), ec);
+        if (!ec && p.has_parent_path()) return p.parent_path();
+    }
+    return fs::current_path();
+}
+
+fs::path findRepoRoot(const fs::path& exeDir) {
+#ifdef __EMSCRIPTEN__
+    (void)exeDir;
+    return fs::path("/");
+#else
+    auto walkUp = [](fs::path dir) -> fs::path {
+        std::error_code ec;
+        dir = fs::weakly_canonical(dir, ec);
+        if (ec) return {};
+        while (!dir.empty()) {
+            if (fs::exists(dir / "styles" / "map-explainer" / "shaders" / "terrain.wgsl", ec)) {
+                return dir;
+            }
+            fs::path parent = dir.parent_path();
+            if (parent == dir) break;
+            dir = parent;
+        }
+        return {};
+    };
+    if (fs::path p = walkUp(fs::current_path()); !p.empty()) return p;
+    if (fs::path p = walkUp(exeDir); !p.empty()) return p;
+    return fs::current_path();
+#endif
+}
+
+void printUsage() {
+    std::cout << "Increation v2 — True-Scale Interactive Historical Map & 4K/60fps Video Engine\n"
+              << "Usage:\n"
+              << "  increation                                  # Interactive Biblical & Ancient World Explorer\n"
+              << "  increation --timeline <timeline.json> [--preview | --export-video <dir>]\n"
+              << "             [--region <dir>] [--inset <dir>] [--chronicle <json>]\n"
+              << "             [--width 1920] [--height 1080] [--fps 60] [--msaa 4]\n"
+              << "             [--ffmpeg-bin <path>] [--video-encoder auto|nvenc|amf|qsv|x264]\n";
+}
+
+struct InteractiveAppState {
+    increation::WgpuContext* gpu = nullptr;
+    increation::MapController* controller = nullptr;
+    increation::ChronicleBridge* bridge = nullptr;
+    increation::TerrainPass* baseTerrain = nullptr;
+    increation::TileTerrainPass* tileTerrain = nullptr;
+    increation::RibbonPass* ribbonPass = nullptr;
+    increation::Timeline* liveTimeline = nullptr;
+
+    increation::ChronicleCardHud card{};
+    bool paletteOpen = false;
+    std::string paletteQuery;
+    int paletteSelected = 0;
+    std::vector<increation::SearchHit> paletteHits;
+
+    bool draggingTimeline = false;
+    bool leftDown = false;
+    double leftDownX = 0.0;
+    double leftDownY = 0.0;
+    double cursorX = 0.0;
+    double cursorY = 0.0;
+
+#ifdef __EMSCRIPTEN__
+    bool touchActive = false;
+    bool touchDraggingTimeline = false;
+    bool touchWasMulti = false;
+    double touchDownX = 0.0;
+    double touchDownY = 0.0;
+    double touchLastX = 0.0;
+    double touchLastY = 0.0;
+    double pinchLastDist = 0.0;
+    double pinchLastMidX = 0.0;
+    double pinchLastMidY = 0.0;
+    double pinchLastAngle = 0.0;
+    double pinchAccumRotDeg = 0.0;
+    bool pinchRotUnlocked = false;
+#endif
+
+    bool showEmpires = true;
+    bool showRoutes = true;
+    bool showHud = true;
+    bool routesDirty = true;
+    bool yearDirty = true;
+
+    std::string toastText;
+    double toastTimer = 0.0;
+
+    void showToast(const std::string& msg, double sec = 2.6) {
+        toastText = msg;
+        toastTimer = sec;
+    }
+
+    void refreshPaletteHits() {
+        paletteHits = bridge->search(paletteQuery);
+        if (paletteHits.empty()) paletteSelected = 0;
+        else paletteSelected = std::clamp(paletteSelected, 0, static_cast<int>(paletteHits.size()) - 1);
+    }
+
+    void executePaletteSelection() {
+        if (paletteHits.empty()) return;
+        const auto& hit = paletteHits[std::clamp(paletteSelected, 0, static_cast<int>(paletteHits.size()) - 1)];
+
+        if (hit.kind == increation::SearchHit::Kind::Era) {
+            int idx = std::atoi(hit.id.c_str());
+            bridge->setEraZoomIndex(idx, true);
+            yearDirty = true;
+            routesDirty = true;
+            showToast("Era focus: " + hit.title);
+        } else {
+            if (hit.hasYear) {
+                if (bridge->setYear(hit.targetYear, false)) {
+                    yearDirty = true;
+                    routesDirty = true;
+                }
+            }
+            if (hit.hasLocation) {
+                controller->flyTo(hit.lat, hit.lon, hit.targetAltM, 52.0, 0.0, 1.5);
+            }
+            if (hit.kind == increation::SearchHit::Kind::City) {
+                bridge->buildCardForPoiId(hit.id, card);
+            } else if (hit.kind == increation::SearchHit::Kind::Event) {
+                for (const auto& ev : bridge->chronicle().events()) {
+                    if (ev.id == hit.id) { bridge->buildCardForEvent(ev, card); break; }
+                }
+            } else if (hit.kind == increation::SearchHit::Kind::Journey) {
+                for (const auto& rt : bridge->chronicle().routes()) {
+                    if (rt.id == hit.id) { bridge->buildCardForJourney(rt, card); break; }
                 }
             }
         }
+        paletteOpen = false;
     }
-#endif
+};
 
-#if defined(__EMSCRIPTEN__)
-    static std::string scriptPath = "scenes/biblical_world.eats";
-#else
-    std::string scriptPath = "scenes/biblical_world.eats";
-#endif
-    std::string outputPngPath;
-    uint32_t width = 1280;
-    uint32_t height = 720;
+} // namespace
+
+int main(int argc, char** argv) {
+    const fs::path exeDir = getExecutableDir(argc > 0 ? argv[0] : nullptr);
+    const fs::path repoRoot = findRepoRoot(exeDir);
+
+    std::string timelinePath;
+    std::string regionDir;
+    std::string insetDir;
+    std::string chroniclePath;
+    std::string shaderDir;
+    std::string exportVideoDir;
+    std::string ffmpegBin;
+    std::string videoEncoder = "auto";
+    uint32_t width = 1600;
+    uint32_t height = 900;
+    uint32_t fps = 60;
+    uint32_t msaa = 4;
+    bool previewScripted = false;
+    bool preferLowPower = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if ((arg == "--render-png" || arg == "--snapshot") && i + 1 < argc) {
-            outputPngPath = argv[++i];
-        } else if (arg == "--script" && i + 1 < argc) {
-            scriptPath = argv[++i];
+        if ((arg == "--timeline" || arg == "-t") && i + 1 < argc) {
+            timelinePath = argv[++i];
+        } else if (arg == "--region" && i + 1 < argc) {
+            regionDir = argv[++i];
+        } else if (arg == "--inset" && i + 1 < argc) {
+            insetDir = argv[++i];
+        } else if (arg == "--chronicle" && i + 1 < argc) {
+            chroniclePath = argv[++i];
+        } else if (arg == "--shaders" && i + 1 < argc) {
+            shaderDir = argv[++i];
+        } else if (arg == "--export-video" && i + 1 < argc) {
+            exportVideoDir = argv[++i];
+            if (width == 1600 && height == 900) { width = 1920; height = 1080; }
+        } else if (arg == "--ffmpeg-bin" && i + 1 < argc) {
+            ffmpegBin = argv[++i];
+        } else if (arg == "--video-encoder" && i + 1 < argc) {
+            videoEncoder = argv[++i];
         } else if (arg == "--width" && i + 1 < argc) {
             width = static_cast<uint32_t>(std::stoul(argv[++i]));
         } else if (arg == "--height" && i + 1 < argc) {
             height = static_cast<uint32_t>(std::stoul(argv[++i]));
+        } else if (arg == "--fps" && i + 1 < argc) {
+            fps = static_cast<uint32_t>(std::stoul(argv[++i]));
+        } else if (arg == "--msaa" && i + 1 < argc) {
+            msaa = static_cast<uint32_t>(std::stoul(argv[++i]));
+        } else if (arg == "--preview") {
+            previewScripted = true;
+        } else if (arg == "--low-power") {
+            preferLowPower = true;
+        } else if (arg == "--help" || arg == "-h") {
+            printUsage();
+            return 0;
         }
     }
 
-#if defined(__EMSCRIPTEN__)
-    static encharted::ChartWorld world;
-    static encharted::ChartScriptEngine scriptEngine(world);
-    static increation::IncreationSession session;
-#else
-    encharted::ChartWorld world;
-    encharted::ChartScriptEngine scriptEngine(world);
-    increation::IncreationSession session;
-#endif
-    session.registerScriptBindings(scriptEngine, world);
+    const bool exportMode = !exportVideoDir.empty();
+    const bool scriptedMode = exportMode || previewScripted || !timelinePath.empty();
 
-    if (std::filesystem::exists(scriptPath)) {
-        std::cout << "[Increation] Executing Eatscript historical recipe: " << scriptPath << "\n";
-        if (!scriptEngine.executeFile(scriptPath)) {
-            std::cerr << "[Increation] Eatscript error: " << scriptEngine.lastError() << "\n";
-            session.configureRegion("Full Earth", increation::GeoBounds{-90.0, 90.0, -180.0, 180.0, true}, 8192.0f, 4096.0f, 3000u);
-            session.bindToWorld(world);
-            session.loadDem("data/earth_global.dem16", world);
-            session.loadClimate("data/earth_global.clim", world);
-            session.loadRivers("data/earth_global.rivers", world);
-            session.loadChronicle("data/biblical_world_chronicle.json");
-            session.setYear(-960, world, false);
-            session.setHeroLatLon(increation::LatLon{31.7767, 35.2345}, world);
+    increation::Timeline timeline;
+    if (scriptedMode) {
+        if (timelinePath.empty()) {
+            std::cerr << "[Increation] --export-video / --preview requires --timeline <path>\n";
+            return 1;
+        }
+        if (!timeline.loadFromJsonFile(timelinePath)) {
+            return 1;
         }
     } else {
-        std::cout << "[Increation] Script not found; booting default Full Earth Biblical & Ancient World (960 BCE)...\n";
-        session.configureRegion("Full Earth", increation::GeoBounds{-90.0, 90.0, -180.0, 180.0, true}, 8192.0f, 4096.0f, 3000u);
-        session.bindToWorld(world);
-        session.loadDem("data/earth_global.dem16", world);
-        session.loadClimate("data/earth_global.clim", world);
-        session.loadRivers("data/earth_global.rivers", world);
-        session.loadChronicle("data/biblical_world_chronicle.json");
-        session.setYear(-960, world, true);
-        session.setHeroLatLon(increation::LatLon{31.7767, 35.2345}, world);
+        timeline.slug = "biblical_world_interactive";
+        timeline.title = "Increation — Biblical & Ancient World Atlas";
+        timeline.sourceLine = "Elevation: AWS Terrain Tiles  |  Imagery: Sentinel-2 Cloudless 2016 (EOX, CC BY 4.0)  |  Relief x3";
+        timeline.showYearBadge = true;
     }
 
-    encharted::ChartStats stats = world.rebuildWorldGeometry(world.hero().pos.x, world.hero().pos.z);
-    std::cout << "[Increation] Living Cartography Earth initialized (" << increation::IncreationSession::formatYear(session.currentYear()) << "):\n"
-              << "  - Active Historical POIs    : " << session.snapshot().activePois.size() << "\n"
-              << "  - Active Routes & Journeys  : " << session.snapshot().activeRoutes.size() << "\n"
-              << "  - Active Empires            : " << session.snapshot().activeEmpires.size() << "\n"
-              << "  - Chronicle Events          : " << session.chronicle().eventCount() << "\n"
-              << "  - Tabletop Relief Triangles : " << stats.mapSurfaceTriangles << "\n"
-              << "  - Standee Entities          : " << stats.standeeCount << "\n"
-              << "  - Time Scrubber Controls    : Drag Timeline / Era Tabs, -/+ (+/-10y), Shift -/+ (+/-1y), ,/. (+/-100y), 0 (960 BCE)\n"
-              << "  - Historical Navigation     : Ctrl+K (Cities/Events/Journeys/Years), Click City or I (Chronicle Card), M (Relief/Parchment), T or Slider (Day/Night), 1-9/Tab\n";
+    // Resolve default assets relative to repoRoot
+    if (shaderDir.empty()) {
+        shaderDir = (repoRoot / "styles" / "map-explainer" / "shaders").string();
+    }
+    const std::string assetDir = (repoRoot / "styles" / "map-explainer" / "assets").string();
+    const std::string styleFontDir = (repoRoot / "styles" / "map-explainer" / "fonts").string();
 
-#if !defined(__EMSCRIPTEN__)
-    if (!outputPngPath.empty()) {
-        return encharted::ChartRenderer::renderToPng(world, width, height, outputPngPath) ? 0 : 1;
+    if (regionDir.empty()) {
+        fs::path macro = repoRoot / "data" / "regions" / "ancient_near_east";
+        fs::path fallbackInset = repoRoot / "data" / "regions" / "galilee_inset";
+        if (fs::exists(macro / "region.json")) regionDir = macro.string();
+        else if (fs::exists(fallbackInset / "region.json")) regionDir = fallbackInset.string();
+    }
+    if (insetDir.empty()) {
+        fs::path galilee = repoRoot / "data" / "regions" / "galilee_inset";
+        if (fs::exists(galilee / "region.json") && fs::weakly_canonical(galilee) != fs::weakly_canonical(regionDir)) {
+            insetDir = galilee.string();
+        }
+    }
+    if (chroniclePath.empty()) {
+        if (!timeline.chroniclePath.empty()) {
+            fs::path p = timeline.chroniclePath;
+            chroniclePath = p.is_absolute() ? p.string() : (repoRoot / p).string();
+        } else {
+            fs::path defChron = repoRoot / "data" / "biblical_world_chronicle.json";
+            if (fs::exists(defChron)) chroniclePath = defChron.string();
+        }
+    }
+
+    // Load HistoryChronicle
+    increation::ChronicleBridge bridge;
+    if (!chroniclePath.empty() && fs::exists(chroniclePath)) {
+        std::string err;
+        if (bridge.loadChronicle(chroniclePath, &err)) {
+            bridge.setYear(scriptedMode ? timeline.defaultYear : -960, true);
+            std::cout << "[Increation] Chronicle loaded: " << chroniclePath
+                      << " (" << bridge.chronicle().poiCount() << " POIs, "
+                      << bridge.chronicle().eventCount() << " events, "
+                      << bridge.chronicle().routeCount() << " routes)\n";
+        } else {
+            std::cerr << "[Increation] Chronicle load warning: " << err << "\n";
+        }
+    }
+
+    // Initialize WebGPU Context
+    increation::WgpuContext gpu;
+    increation::WgpuContextConfig cfg;
+    cfg.width = width;
+    cfg.height = height;
+    cfg.msaaSamples = msaa;
+    cfg.headless = exportMode;
+    cfg.preferLowPowerGpu = preferLowPower;
+    cfg.windowTitle = scriptedMode ? ("Increation Preview — " + timeline.title)
+                                   : "Increation — Interactive Biblical & Ancient World Atlas";
+
+    if (!gpu.initialize(cfg)) {
+        std::cerr << "[Increation] WebGPU initialization failed.\n";
+        return 1;
+    }
+
+    // Initialize Render Passes
+    increation::PostFxPass postFx;
+    if (!postFx.initialize(gpu, shaderDir)) return 1;
+    const WGPUTextureFormat hdrFmt = postFx.hdrFormat();
+
+    increation::GlobePass globePass;
+    globePass.initialize(gpu, shaderDir, assetDir, hdrFmt);
+
+    // Primary terrain: worldwide streaming slippy-tile quadtree (zero edges, zoom-anywhere z2..z11)
+    // Falls back to legacy static regional bake only when --region is explicitly specified.
+    const bool useStaticRegion = !regionDir.empty() && fs::exists(fs::path(regionDir) / "region.json") && !insetDir.empty() && false;
+    (void)useStaticRegion;
+
+    increation::TileTerrainPass tileTerrain;
+    const std::string tileCacheDir = (repoRoot / "data" / "tile_cache").string();
+    tileTerrain.initialize(gpu, tileCacheDir, shaderDir, hdrFmt, 3.0f, 22.0f, 245.0f);
+
+    increation::TerrainPass baseTerrain;
+    increation::TerrainPass insetTerrain;
+    std::array<float, 4> insetCutoutKm = {1.0f, 1.0f, -1.0f, -1.0f};
+    if (!tileTerrain.isReady() && !regionDir.empty() && fs::exists(fs::path(regionDir) / "region.json")) {
+        baseTerrain.initialize(gpu, regionDir, shaderDir, hdrFmt, 3.0f, 20.0f, 245.0f);
+        if (baseTerrain.isReady() && !insetDir.empty() && fs::exists(fs::path(insetDir) / "region.json")) {
+            if (insetTerrain.initialize(gpu, insetDir, shaderDir, hdrFmt, 3.0f, 20.0f, 245.0f)) {
+                insetCutoutKm = insetTerrain.footprintInBaseKm(baseTerrain, 1.5f);
+            }
+        }
+    }
+
+    increation::RibbonPass ribbonPass;
+    if (tileTerrain.isReady()) {
+        ribbonPass.initializeStreaming(gpu, shaderDir, hdrFmt);
+    } else if (baseTerrain.isReady()) {
+        ribbonPass.initialize(gpu, baseTerrain, timeline.routes, shaderDir, hdrFmt);
+    }
+
+    increation::CrossSectionPass crossPass;
+    if (baseTerrain.isReady() && timeline.crossSection.enabled) {
+        crossPass.initialize(gpu, baseTerrain, timeline.crossSection, shaderDir, hdrFmt);
+    }
+
+    increation::TextEngine textEngine;
+    textEngine.initialize(2048);
+
+    increation::OverlayPass overlayPass;
+    overlayPass.initialize(gpu, textEngine, shaderDir, styleFontDir);
+
+    // Helper to sync Chronicle routes & labels into RibbonPass + Timeline
+    int32_t lastSyncedYear = std::numeric_limits<int32_t>::min();
+    std::vector<increation::MapRoute> activeStreamingRoutes;
+    auto syncChronicleToGpu = [&](int32_t year, bool showEmpires, bool showRoutes, bool mergeWithTimeline) {
+        if (!bridge.isLoaded()) return;
+        bridge.setYear(year, false);
+        std::vector<increation::MapRoute> chronRoutes;
+        std::vector<increation::MapLabel> chronLabels;
+        bridge.buildRenderData(chronRoutes, chronLabels, showEmpires, showRoutes, -10.0);
+
+        if (mergeWithTimeline) {
+            for (const auto& r : timeline.routes) chronRoutes.push_back(r);
+            for (const auto& l : timeline.labels) chronLabels.push_back(l);
+        }
+        if (tileTerrain.isReady()) {
+            activeStreamingRoutes = std::move(chronRoutes);
+        } else if (ribbonPass.isReady() && baseTerrain.isReady()) {
+            ribbonPass.setRoutes(gpu, baseTerrain, chronRoutes);
+        }
+        timeline.labels = std::move(chronLabels);
+        lastSyncedYear = year;
+    };
+
+    // Preserve static timeline labels/routes for scripted mode merging
+    const std::vector<increation::MapLabel> staticTimelineLabels = timeline.labels;
+    const std::vector<increation::MapRoute> staticTimelineRoutes = timeline.routes;
+
+    auto renderFullFrame = [&](const increation::CameraState& cam,
+                               double timeSec,
+                               const increation::InteractiveHudState* hud) -> bool {
+        WGPUTextureView msaaView = nullptr;
+        WGPUTextureView colorTarget = gpu.beginFrame(&msaaView);
+        if (!colorTarget) return false;
+        if (!postFx.ensureTargets(gpu)) return false;
+
+        WGPUCommandEncoderDescriptor ced{};
+        WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device(), &ced);
+
+        const WGPUTextureView hdrColor = postFx.hdrResolveView();
+        const WGPUTextureView hdrMsaa = postFx.hdrMsaaView();
+
+        // Smooth continuous globe <-> streaming terrain dissolve
+        if (cam.globeBlend < 0.995) {
+            if (tileTerrain.isReady()) {
+                tileTerrain.render(gpu, encoder, hdrColor, hdrMsaa, cam, timeSec);
+                if (ribbonPass.isReady() && !activeStreamingRoutes.empty()) {
+                    ribbonPass.renderStreaming(gpu, tileTerrain, activeStreamingRoutes, encoder, hdrColor, hdrMsaa, cam, timeSec);
+                }
+            } else if (baseTerrain.isReady()) {
+                std::array<float, 4> clipPlane = {0.0f, 0.0f, 0.0f, 0.0f};
+                if (crossPass.isReady()) {
+                    clipPlane = crossPass.computeClipPlane(baseTerrain, timeSec);
+                }
+                baseTerrain.render(gpu, encoder, hdrColor, hdrMsaa, cam, timeSec, clipPlane, insetCutoutKm);
+                if (insetTerrain.isReady()) {
+                    insetTerrain.renderAsInset(gpu, encoder, hdrColor, hdrMsaa, baseTerrain.depthView(),
+                                               baseTerrain, cam, timeSec, clipPlane);
+                }
+                if (crossPass.isReady() && clipPlane[3] > 0.01f) {
+                    crossPass.render(gpu, baseTerrain, encoder, hdrColor, hdrMsaa, cam, timeSec);
+                }
+                if (ribbonPass.isReady()) {
+                    ribbonPass.render(gpu, baseTerrain, encoder, hdrColor, hdrMsaa, cam, timeSec);
+                }
+            }
+        }
+
+        if (cam.globeBlend > 0.005 && globePass.isReady()) {
+            globePass.render(gpu, encoder, hdrColor, hdrMsaa, cam, cam.lat, cam.lon, timeSec);
+        }
+
+        // 5. HDR PostFX (bloom on glowing ribbons/beacons + warm documentary grade)
+        postFx.render(gpu, encoder, colorTarget, msaaView, timeSec, 0.62f);
+
+        // 6. 2D HarfBuzz Typography, Pins, Year Badge & Interactive HUD
+        if (overlayPass.isReady()) {
+            overlayPass.render(gpu, textEngine,
+                               baseTerrain.isReady() ? &baseTerrain : nullptr,
+                               tileTerrain.isReady() ? &tileTerrain : nullptr,
+                               timeline, encoder, colorTarget, msaaView, cam, timeSec, hud);
+        }
+
+        WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(encoder, nullptr);
+        wgpuCommandEncoderRelease(encoder);
+        gpu.endFrame(cmd);
+        return true;
+    };
+
+    // =========================================================================
+    // MODE 1: Headless Deterministic 4K/60fps Video Export
+    // =========================================================================
+#ifndef __EMSCRIPTEN__
+    if (exportMode) {
+        increation::OfflineAudioMixer mixer(48000);
+        std::vector<increation::ScheduledAudioClip> clips;
+        for (const auto& beat : timeline.beats) {
+            if (!beat.audioPath.empty()) {
+                clips.push_back({beat.audioPath, beat.startSec, 1.0f});
+            }
+        }
+        if (!mixer.prepare(clips, timeline.totalDurationSec)) {
+            std::cerr << "[Increation] Audio mixer setup failed.\n";
+            return 1;
+        }
+
+        increation::VideoExportConfig vcfg;
+        vcfg.outputDir = exportVideoDir;
+        vcfg.ffmpegBin = ffmpegBin;
+        vcfg.videoEncoder = videoEncoder;
+        vcfg.width = width;
+        vcfg.height = height;
+        vcfg.fps = fps;
+        vcfg.sampleRate = 48000;
+        vcfg.durationSec = timeline.totalDurationSec;
+
+        increation::VideoExporter exporter;
+        const bool ok = exporter.run(
+            gpu, vcfg,
+            [&](uint64_t, double timeSec, float) -> bool {
+                const auto cam = timeline.evaluateCamera(timeSec);
+                const int32_t year = timeline.evaluateHistoricalYear(timeSec);
+                if (bridge.isLoaded() && year != lastSyncedYear) {
+                    timeline.labels = staticTimelineLabels;
+                    timeline.routes = staticTimelineRoutes;
+                    syncChronicleToGpu(year, true, true, true);
+                }
+                return renderFullFrame(cam, timeSec, nullptr);
+            },
+            [&](uint64_t frameIndex, int16_t* pcm, uint32_t sampleFrames) {
+                mixer.renderFrame(frameIndex, sampleFrames, pcm);
+            });
+
+        overlayPass.shutdown();
+        postFx.shutdown();
+        crossPass.shutdown();
+        ribbonPass.shutdown();
+        insetTerrain.shutdown();
+        baseTerrain.shutdown();
+        tileTerrain.shutdown();
+        globePass.shutdown();
+        gpu.shutdown();
+        return ok ? 0 : 1;
     }
 #endif
 
-#if defined(__EMSCRIPTEN__)
-    static encharted::AudioFoleyEngine foley;
-    static increation::CommandPalette palette;
-#else
-    encharted::AudioFoleyEngine foley;
-    increation::CommandPalette palette;
-#endif
-    foley.init(true);
-
-    struct InputState {
-        increation::IncreationSession* session{nullptr};
-        increation::CommandPalette* palette{nullptr};
-        encharted::ChartWorld* world{nullptr};
-        GLFWwindow* window{nullptr};
-        size_t currentCityIdx{0};
-        bool pendingRebuild{false};
-        bool callbackInstalled{false};
-    };
-    static InputState s_input{};
-    s_input.session = &session;
-    s_input.palette = &palette;
-    s_input.world = &world;
-
-#if defined(__EMSCRIPTEN__)
-    enum class TouchMode { None, Stick, MapPan, PinchZoom, Timeline, DayNight };
-    struct TouchState {
-        TouchMode mode{TouchMode::None};
-        long activeId{-1};
-        float stickOriginCssX{0.0f}, stickOriginCssY{0.0f};
-        float stickCurCssX{0.0f}, stickCurCssY{0.0f};
-        float stickRadiusCss{58.0f};
-        float panStartCssX{0.0f}, panStartCssY{0.0f};
-        float panLastCssX{0.0f}, panLastCssY{0.0f};
-        bool panMoved{false};
-        float pinchLastMidX{0.0f}, pinchLastMidY{0.0f};
-        float pinchLastDist{0.0f};
-        float scaleX{1.0f}, scaleY{1.0f};
-        double lastTouchEndTime{-10.0};
-    };
-    static TouchState s_touch{};
-
-    static auto getCanvasMetrics = [](float& cssW, float& cssH, float& vpW, float& vpH, float& sx, float& sy) {
-        double cw = 1.0, ch = 1.0;
-        emscripten_get_element_css_size("#canvas", &cw, &ch);
-        int fbW = 1, fbH = 1;
-        if (s_input.window) {
-            glfwGetFramebufferSize(s_input.window, &fbW, &fbH);
-        }
-        cssW = static_cast<float>(std::max(1.0, cw));
-        cssH = static_cast<float>(std::max(1.0, ch));
-        vpW  = static_cast<float>(std::max(1, fbW));
-        vpH  = static_cast<float>(std::max(1, fbH));
-        sx   = vpW / cssW;
-        sy   = vpH / cssH;
-        s_touch.scaleX = sx;
-        s_touch.scaleY = sy;
-    };
-
-    static auto updateStickVector = [](float curCssX, float curCssY) {
-        const float dx = curCssX - s_touch.stickOriginCssX;
-        const float dy = curCssY - s_touch.stickOriginCssY;
-        const float dist = std::hypot(dx, dy);
-        const float maxR = s_touch.stickRadiusCss;
-        const float dead = 6.0f;
-        const float clampedDist = std::min(dist, maxR);
-        if (dist > 0.001f) {
-            s_touch.stickCurCssX = s_touch.stickOriginCssX + (dx / dist) * clampedDist;
-            s_touch.stickCurCssY = s_touch.stickOriginCssY + (dy / dist) * clampedDist;
-        } else {
-            s_touch.stickCurCssX = s_touch.stickOriginCssX;
-            s_touch.stickCurCssY = s_touch.stickOriginCssY;
-        }
-        if (dist <= dead) {
-            encharted::ChartRenderer::setTouchMove(0.0f, 0.0f, false);
-        } else {
-            const float norm = std::clamp((dist - dead) / (maxR - dead), 0.0f, 1.0f);
-            const float mx = (dx / dist) * norm;
-            const float mz = -(dy / dist) * norm; // Screen up (-dy) = North (+Z)
-            encharted::ChartRenderer::setTouchMove(mx, mz, norm > 0.90f);
-        }
-    };
-
-    auto onTouchStart = [](int /*eventType*/, const EmscriptenTouchEvent* e, void* /*userData*/) -> EM_BOOL {
-        if (!e || !s_input.session || !s_input.world || !s_input.palette || e->numTouches <= 0) return EM_FALSE;
-        auto& sess = *s_input.session;
-        auto& pal  = *s_input.palette;
-        auto& w    = *s_input.world;
-
-        float cssW, cssH, vpW, vpH, sx, sy;
-        getCanvasMetrics(cssW, cssH, vpW, vpH, sx, sy);
-
-        // 2+ fingers anywhere -> immediate multi-touch pan & pinch-to-zoom
-        if (e->numTouches >= 2) {
-            encharted::ChartRenderer::setTouchMove(0.0f, 0.0f, false);
-            sess.setTimelineInteractionState(false, false);
-            sess.setDayNightSliderInteractionState(false, false);
-            const float x0 = static_cast<float>(e->touches[0].targetX);
-            const float y0 = static_cast<float>(e->touches[0].targetY);
-            const float x1 = static_cast<float>(e->touches[1].targetX);
-            const float y1 = static_cast<float>(e->touches[1].targetY);
-            s_touch.mode = TouchMode::PinchZoom;
-            s_touch.pinchLastMidX = 0.5f * (x0 + x1);
-            s_touch.pinchLastMidY = 0.5f * (y0 + y1);
-            s_touch.pinchLastDist = std::hypot(x1 - x0, y1 - y0);
-            return EM_TRUE;
-        }
-
-        // Single finger touch
-        const auto& t = e->touches[0];
-        const float cx = static_cast<float>(t.targetX);
-        const float cy = static_cast<float>(t.targetY);
-        const float fx = cx * sx;
-        const float fy = cy * sy;
-
-        if (pal.isOpen()) {
-            pal.handleMouseMove(fx, fy, vpW, vpH);
-            if (pal.handleMouseClick(fx, fy, vpW, vpH, sess, w)) {
-                s_input.pendingRebuild = true;
+    // =========================================================================
+    // MODE 2: Scripted Timeline Interactive Preview
+    // =========================================================================
+    if (scriptedMode) {
+        const auto t0 = std::chrono::steady_clock::now();
+        while (!gpu.shouldClose()) {
+            gpu.pollEvents();
+            const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            const double timeSec = std::fmod(elapsed, std::max(0.5, timeline.totalDurationSec));
+            const auto cam = timeline.evaluateCamera(timeSec);
+            const int32_t year = timeline.evaluateHistoricalYear(timeSec);
+            if (bridge.isLoaded() && year != lastSyncedYear) {
+                timeline.labels = staticTimelineLabels;
+                timeline.routes = staticTimelineRoutes;
+                syncChronicleToGpu(year, true, true, true);
             }
-            s_touch.mode = TouchMode::None;
-            return EM_TRUE;
+            renderFullFrame(cam, timeSec, nullptr);
         }
+        overlayPass.shutdown();
+        postFx.shutdown();
+        crossPass.shutdown();
+        ribbonPass.shutdown();
+        insetTerrain.shutdown();
+        baseTerrain.shutdown();
+        tileTerrain.shutdown();
+        globePass.shutdown();
+        gpu.shutdown();
+        return 0;
+    }
 
-        if (sess.handleChronicleCardClick(fx, fy, vpW, vpH)) {
-            s_touch.mode = TouchMode::None;
-            return EM_TRUE;
-        }
+    // =========================================================================
+    // MODE 3: Interactive True-Scale Historical Map Explorer
+    // =========================================================================
+    increation::MapController controller;
+    InteractiveAppState app{};
+    app.gpu = &gpu;
+    app.controller = &controller;
+    app.bridge = &bridge;
+    app.baseTerrain = &baseTerrain;
+    app.tileTerrain = &tileTerrain;
+    app.ribbonPass = &ribbonPass;
+    app.liveTimeline = &timeline;
 
-        if (increation::IncreationSession::isPointInDayNightSlider(fx, fy, vpW, vpH)) {
-            s_touch.mode = TouchMode::DayNight;
-            s_touch.activeId = t.identifier;
-            sess.setDayNightSliderInteractionState(true, true);
-            w.setUseDayNightCycle(false);
-            w.setTimeOfDay(increation::IncreationSession::timeOfDayFromSliderX(fx, vpW, vpH));
-            return EM_TRUE;
-        }
+    GLFWwindow* win = gpu.window();
+    glfwSetWindowUserPointer(win, &app);
 
-        if (increation::IncreationSession::isPointInTimelineBar(fx, fy, vpW, vpH)) {
-            const int tabIdx = sess.hitTestTimelineZoomTab(fx, fy, vpW, vpH);
-            if (tabIdx >= 0) {
-                if (sess.setTimelineZoomIndex(tabIdx, w, true)) {
-                    s_input.pendingRebuild = true;
-                }
-                s_touch.mode = TouchMode::None;
-            } else {
-                s_touch.mode = TouchMode::Timeline;
-                s_touch.activeId = t.identifier;
-                sess.setTimelineInteractionState(true, true);
-                const increation::HistoricalYear targetYear = sess.yearFromTimelineX(fx, vpW, vpH);
-                if (targetYear != sess.currentYear() && sess.setYear(targetYear, w, false)) {
-                    w.rebuildWorldGeometry(w.hero().pos.x, w.hero().pos.z);
-                    s_input.pendingRebuild = true;
-                }
+    glfwSetMouseButtonCallback(win, [](GLFWwindow* w, int button, int action, int mods) {
+        auto* s = static_cast<InteractiveAppState*>(glfwGetWindowUserPointer(w));
+        if (!s || s->paletteOpen) return;
+
+        double mx = 0.0, my = 0.0;
+        glfwGetCursorPos(w, &mx, &my);
+#ifdef __EMSCRIPTEN__
+        if (s->touchActive) return;
+        {
+            double cssW = 0.0, cssH = 0.0;
+            if (emscripten_get_element_css_size("#canvas", &cssW, &cssH) == EMSCRIPTEN_RESULT_SUCCESS &&
+                cssW > 1.0 && cssH > 1.0) {
+                mx *= static_cast<double>(s->gpu->width()) / cssW;
+                my *= static_cast<double>(s->gpu->height()) / cssH;
             }
-            return EM_TRUE;
-        }
-
-        // Invisible bottom-left virtual gamepad zone (left 42%, lower 50%, above timeline bar)
-        if (cx <= cssW * 0.42f && cy >= cssH * 0.50f) {
-            s_touch.mode = TouchMode::Stick;
-            s_touch.activeId = t.identifier;
-            s_touch.stickOriginCssX = cx;
-            s_touch.stickOriginCssY = cy;
-            s_touch.stickCurCssX = cx;
-            s_touch.stickCurCssY = cy;
-            encharted::ChartRenderer::setTouchMove(0.0f, 0.0f, false);
-            return EM_TRUE;
-        }
-
-        // Elsewhere on map: 1-finger drag pan (or tap to inspect city if released without dragging)
-        s_touch.mode = TouchMode::MapPan;
-        s_touch.activeId = t.identifier;
-        s_touch.panStartCssX = cx;
-        s_touch.panStartCssY = cy;
-        s_touch.panLastCssX  = cx;
-        s_touch.panLastCssY  = cy;
-        s_touch.panMoved = false;
-        return EM_TRUE;
-    };
-
-    auto onTouchMove = [](int /*eventType*/, const EmscriptenTouchEvent* e, void* /*userData*/) -> EM_BOOL {
-        if (!e || !s_input.session || !s_input.world || e->numTouches <= 0) return EM_FALSE;
-        auto& sess = *s_input.session;
-        auto& w    = *s_input.world;
-
-        float cssW, cssH, vpW, vpH, sx, sy;
-        getCanvasMetrics(cssW, cssH, vpW, vpH, sx, sy);
-
-        if (e->numTouches >= 2) {
-            const float x0 = static_cast<float>(e->touches[0].targetX);
-            const float y0 = static_cast<float>(e->touches[0].targetY);
-            const float x1 = static_cast<float>(e->touches[1].targetX);
-            const float y1 = static_cast<float>(e->touches[1].targetY);
-            const float midX = 0.5f * (x0 + x1);
-            const float midY = 0.5f * (y0 + y1);
-            const float dist = std::hypot(x1 - x0, y1 - y0);
-
-            if (s_touch.mode != TouchMode::PinchZoom) {
-                encharted::ChartRenderer::setTouchMove(0.0f, 0.0f, false);
-                s_touch.mode = TouchMode::PinchZoom;
-                s_touch.pinchLastMidX = midX;
-                s_touch.pinchLastMidY = midY;
-                s_touch.pinchLastDist = dist;
-                return EM_TRUE;
-            }
-
-            const float dx = midX - s_touch.pinchLastMidX;
-            const float dy = midY - s_touch.pinchLastMidY;
-            encharted::ChartRenderer::panWorldByScreenDelta(dx, dy, cssH);
-
-            if (s_touch.pinchLastDist > 8.0f && dist > 8.0f) {
-                const float ratio = dist / s_touch.pinchLastDist;
-                const float deltaZoom = -std::log(ratio) * 0.42f;
-                encharted::ChartRenderer::addAtlasZoom(deltaZoom);
-            }
-
-            s_touch.pinchLastMidX = midX;
-            s_touch.pinchLastMidY = midY;
-            s_touch.pinchLastDist = dist;
-            return EM_TRUE;
-        }
-
-        const auto& t = e->touches[0];
-        const float cx = static_cast<float>(t.targetX);
-        const float cy = static_cast<float>(t.targetY);
-        const float fx = cx * sx;
-
-        if (s_touch.mode == TouchMode::Stick) {
-            updateStickVector(cx, cy);
-        } else if (s_touch.mode == TouchMode::MapPan) {
-            if (!s_touch.panMoved && std::hypot(cx - s_touch.panStartCssX, cy - s_touch.panStartCssY) > 10.0f) {
-                s_touch.panMoved = true;
-            }
-            if (s_touch.panMoved) {
-                encharted::ChartRenderer::panWorldByScreenDelta(cx - s_touch.panLastCssX, cy - s_touch.panLastCssY, cssH);
-            }
-            s_touch.panLastCssX = cx;
-            s_touch.panLastCssY = cy;
-        } else if (s_touch.mode == TouchMode::Timeline) {
-            const increation::HistoricalYear targetYear = sess.yearFromTimelineX(fx, vpW, vpH);
-            if (targetYear != sess.currentYear() && sess.setYear(targetYear, w, false)) {
-                w.rebuildWorldGeometry(w.hero().pos.x, w.hero().pos.z);
-                s_input.pendingRebuild = true;
-            }
-        } else if (s_touch.mode == TouchMode::DayNight) {
-            w.setUseDayNightCycle(false);
-            w.setTimeOfDay(increation::IncreationSession::timeOfDayFromSliderX(fx, vpW, vpH));
-        }
-        return EM_TRUE;
-    };
-
-    auto onTouchEnd = [](int /*eventType*/, const EmscriptenTouchEvent* e, void* /*userData*/) -> EM_BOOL {
-        if (!e || !s_input.session || !s_input.world) return EM_FALSE;
-        auto& sess = *s_input.session;
-        auto& w    = *s_input.world;
-
-        float cssW, cssH, vpW, vpH, sx, sy;
-        getCanvasMetrics(cssW, cssH, vpW, vpH, sx, sy);
-
-        // Count remaining active touches (isChanged == 0)
-        int remainingIdx = -1;
-        int remainingCount = 0;
-        for (int i = 0; i < e->numTouches; ++i) {
-            if (!e->touches[i].isChanged) {
-                remainingIdx = i;
-                ++remainingCount;
-            }
-        }
-
-        if (remainingCount == 0) {
-            if (s_touch.mode == TouchMode::MapPan && !s_touch.panMoved && e->numTouches > 0) {
-                const float fx = static_cast<float>(e->touches[0].targetX) * sx;
-                const float fy = static_cast<float>(e->touches[0].targetY) * sy;
-                sess.tryInspectMapClick(fx, fy, vpW, vpH, w);
-            }
-            encharted::ChartRenderer::setTouchMove(0.0f, 0.0f, false);
-            sess.setTimelineInteractionState(false, false);
-            sess.setDayNightSliderInteractionState(false, false);
-            s_touch.mode = TouchMode::None;
-            s_touch.activeId = -1;
-            s_touch.lastTouchEndTime = glfwGetTime();
-        } else if (remainingCount == 1 && s_touch.mode == TouchMode::PinchZoom && remainingIdx >= 0) {
-            // Smoothly hand off from 2-finger pinch to 1-finger pan without firing a tap
-            const auto& rem = e->touches[remainingIdx];
-            s_touch.mode = TouchMode::MapPan;
-            s_touch.activeId = rem.identifier;
-            s_touch.panLastCssX = static_cast<float>(rem.targetX);
-            s_touch.panLastCssY = static_cast<float>(rem.targetY);
-            s_touch.panMoved = true;
-        }
-        return EM_TRUE;
-    };
-#endif
-
-    // Render the Day/Night slider, bottom timeline bar, active touch compass stick, and Ctrl+K Command Palette
-    world.setCustomHudCallback([&](eatsbits::ui::BatchRenderer2D& overlay, float vpW, float vpH) {
-        session.renderTimelineHud(overlay, vpW, vpH, world.activeLod(), world.timeOfDay());
-#if defined(__EMSCRIPTEN__)
-        if (s_touch.mode == TouchMode::Stick) {
-            const float ox = s_touch.stickOriginCssX * s_touch.scaleX;
-            const float oy = s_touch.stickOriginCssY * s_touch.scaleY;
-            const float px = s_touch.stickCurCssX * s_touch.scaleX;
-            const float py = s_touch.stickCurCssY * s_touch.scaleY;
-            const float s  = 0.5f * (s_touch.scaleX + s_touch.scaleY);
-            const float rBase = s_touch.stickRadiusCss * s;
-            const float rPuck = 22.0f * s;
-            const float tick  = 9.0f * s;
-            // Translucent parchment/ink compass base + antique brass rim
-            overlay.drawCircle(ox, oy, rBase, 0.09f, 0.07f, 0.05f, 0.48f, 40);
-            overlay.drawCircleOutline(ox, oy, rBase, 0.90f, 0.68f, 0.25f, 0.65f, 2.0f * s, 40);
-            // Cardinal compass ticks (N, S, W, E)
-            overlay.drawLine(ox, oy - rBase + 4.0f * s, ox, oy - rBase + 4.0f * s + tick, 0.96f, 0.88f, 0.68f, 0.45f, 1.5f * s);
-            overlay.drawLine(ox, oy + rBase - 4.0f * s, ox, oy + rBase - 4.0f * s - tick, 0.96f, 0.88f, 0.68f, 0.45f, 1.5f * s);
-            overlay.drawLine(ox - rBase + 4.0f * s, oy, ox - rBase + 4.0f * s + tick, oy, 0.96f, 0.88f, 0.68f, 0.45f, 1.5f * s);
-            overlay.drawLine(ox + rBase - 4.0f * s, oy, ox + rBase - 4.0f * s - tick, oy, 0.96f, 0.88f, 0.68f, 0.45f, 1.5f * s);
-            // Warm brass thumb puck
-            overlay.drawCircle(px, py, rPuck, 0.85f, 0.56f, 0.16f, 0.82f, 28);
-            overlay.drawCircleOutline(px, py, rPuck, 0.99f, 0.93f, 0.76f, 0.90f, 2.0f * s, 28);
         }
 #endif
-        palette.render(overlay, vpW, vpH, static_cast<float>(glfwGetTime()));
-    });
-    s_input.currentCityIdx = 0;
-    s_input.pendingRebuild = false;
-    s_input.callbackInstalled = false;
+        const float vpW = static_cast<float>(s->gpu->width());
+        const float vpH = static_cast<float>(s->gpu->height());
 
-    auto charHandler = [](GLFWwindow* /*win*/, unsigned int codepoint) {
-        if (!s_input.palette || !s_input.session) return;
-        s_input.palette->handleChar(codepoint, *s_input.session);
-    };
-
-    auto keyHandler = [](GLFWwindow* /*win*/, int key, int /*scancode*/, int action, int mods) {
-        if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
-        if (!s_input.session || !s_input.world || !s_input.palette) return;
-        auto& sess = *s_input.session;
-        auto& pal = *s_input.palette;
-        auto& w = *s_input.world;
-
-        // Ctrl+K or Ctrl+P toggles the Historical Command Palette
-        const bool ctrlOrCmd = (mods & (GLFW_MOD_CONTROL | GLFW_MOD_SUPER)) != 0;
-        if (action == GLFW_PRESS && ctrlOrCmd && (key == GLFW_KEY_K || key == GLFW_KEY_P)) {
-            pal.toggle(sess, w);
-            return;
-        }
-
-        // When palette is open, route navigation/execution keys exclusively to it
-        if (pal.isOpen()) {
-            if (pal.handleKey(key, action, mods, sess, w)) {
-                s_input.pendingRebuild = true;
-            }
-            return;
-        }
-
-        const bool shiftHeld = (mods & GLFW_MOD_SHIFT) != 0;
-        const int32_t fineStep = shiftHeld ? 1 : 10;
-        if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS && sess.isInspectionVisible()) {
-            sess.clearInspection();
-        } else if (key == GLFW_KEY_I && action == GLFW_PRESS) {
-            if (sess.isInspectionVisible()) {
-                sess.clearInspection();
-            } else {
-                sess.inspectNearestPoiToHero(w);
-            }
-        } else if (key == GLFW_KEY_M && action == GLFW_PRESS) {
-            if (sess.toggleElevationReliefMode(w)) s_input.pendingRebuild = true;
-        } else if (key == GLFW_KEY_B && action == GLFW_PRESS) {
-            if (sess.toggleBorders(w)) s_input.pendingRebuild = true;
-        } else if (key == GLFW_KEY_R && action == GLFW_PRESS) {
-            if (sess.toggleRegionalLabelsClose(w)) s_input.pendingRebuild = true;
-        } else if (key == GLFW_KEY_T && action == GLFW_PRESS) {
-            sess.cycleTimeOfDayPreset(w);
-        } else if (key == GLFW_KEY_LEFT_BRACKET || key == GLFW_KEY_MINUS || key == GLFW_KEY_KP_SUBTRACT) {
-            if (sess.stepYear(-fineStep, w)) s_input.pendingRebuild = true;
-        } else if (key == GLFW_KEY_RIGHT_BRACKET || key == GLFW_KEY_EQUAL || key == GLFW_KEY_KP_ADD) {
-            if (sess.stepYear(+fineStep, w)) s_input.pendingRebuild = true;
-        } else if (key == GLFW_KEY_COMMA) {
-            if (sess.stepYear(-100, w)) s_input.pendingRebuild = true;
-        } else if (key == GLFW_KEY_PERIOD) {
-            if (sess.stepYear(+100, w)) s_input.pendingRebuild = true;
-        } else if (key == GLFW_KEY_0 && action == GLFW_PRESS) {
-            if (sess.setYear(-960, w, true)) {
-                w.rebuildWorldGeometry(w.hero().pos.x, w.hero().pos.z);
-                s_input.pendingRebuild = true;
-            }
-        } else if (key == GLFW_KEY_TAB && !sess.snapshot().activePois.empty()) {
-            const bool shift = (mods & GLFW_MOD_SHIFT) != 0;
-            const size_t n = sess.snapshot().activePois.size();
-            s_input.currentCityIdx = shift ? ((s_input.currentCityIdx + n - 1) % n) : ((s_input.currentCityIdx + 1) % n);
-            if (sess.fastTravelToPoiIndex(s_input.currentCityIdx, w)) {
-                s_input.pendingRebuild = true;
-            }
-        } else if (action == GLFW_PRESS) {
-            int cityIdx = -1;
-            if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) cityIdx = key - GLFW_KEY_1;
-            else if (key >= GLFW_KEY_KP_1 && key <= GLFW_KEY_KP_9) cityIdx = key - GLFW_KEY_KP_1;
-            else if (key >= GLFW_KEY_F1 && key <= GLFW_KEY_F9) cityIdx = key - GLFW_KEY_F1;
-
-            if (cityIdx >= 0) {
-                s_input.currentCityIdx = static_cast<size_t>(cityIdx);
-                if (sess.fastTravelToPoiIndex(s_input.currentCityIdx, w)) {
-                    s_input.pendingRebuild = true;
-                }
-            }
-        }
-    };
-
-#if defined(__EMSCRIPTEN__)
-    static bool draggingTimeline = false;
-    static bool draggingDayNight = false;
-    static bool prevMouseDown = false;
-#else
-    bool draggingTimeline = false;
-    bool draggingDayNight = false;
-    bool prevMouseDown = false;
-#endif
-
-    auto frameCallback = [&](GLFWwindow* window, encharted::ChartWorld& w, float /*dt*/) -> bool {
-        if (!s_input.callbackInstalled) {
-            s_input.window = window;
-            glfwSetKeyCallback(window, keyHandler);
-            glfwSetCharCallback(window, charHandler);
-#if defined(__EMSCRIPTEN__)
-            emscripten_set_touchstart_callback("#canvas", nullptr, EM_TRUE, onTouchStart);
-            emscripten_set_touchmove_callback("#canvas", nullptr, EM_TRUE, onTouchMove);
-            emscripten_set_touchend_callback("#canvas", nullptr, EM_TRUE, onTouchEnd);
-            emscripten_set_touchcancel_callback("#canvas", nullptr, EM_TRUE, onTouchEnd);
-#endif
-            s_input.callbackInstalled = true;
-        }
-
-#if defined(__EMSCRIPTEN__)
-        // While touch is active (or right after release), skip desktop mouse polling to avoid synthetic double-clicks
-        if (s_touch.mode != TouchMode::None || (glfwGetTime() - s_touch.lastTouchEndTime) < 0.25) {
-            if (session.enforceWorldBoundsAndWrap(w)) {
-                s_input.pendingRebuild = true;
-            }
-            const bool rebuild = s_input.pendingRebuild;
-            s_input.pendingRebuild = false;
-            return rebuild;
-        }
-#endif
-
-        // Interactive mouse handling for Command Palette, Day/Night slider & bottom parchment timeline bar
-        double rawX = 0.0, rawY = 0.0;
-        int winW = 1, winH = 1, fbW = 1, fbH = 1;
-        glfwGetCursorPos(window, &rawX, &rawY);
-        glfwGetWindowSize(window, &winW, &winH);
-        glfwGetFramebufferSize(window, &fbW, &fbH);
-        const float scaleX = (winW > 0) ? (static_cast<float>(fbW) / static_cast<float>(winW)) : 1.0f;
-        const float scaleY = (winH > 0) ? (static_cast<float>(fbH) / static_cast<float>(winH)) : 1.0f;
-        const float mx = static_cast<float>(rawX) * scaleX;
-        const float my = static_cast<float>(rawY) * scaleY;
-        const float vpW = static_cast<float>(std::max(1, fbW));
-        const float vpH = static_cast<float>(std::max(1, fbH));
-        const bool mouseDown = (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
-
-        if (palette.isOpen()) {
-            draggingTimeline = false;
-            draggingDayNight = false;
-            session.setTimelineInteractionState(false, false);
-            session.setDayNightSliderInteractionState(false, false);
-            session.clearMapHover();
-            palette.handleMouseMove(mx, my, vpW, vpH);
-            if (mouseDown && !prevMouseDown) {
-                if (palette.handleMouseClick(mx, my, vpW, vpH, session, w)) {
-                    s_input.pendingRebuild = true;
-                }
-            }
-            prevMouseDown = mouseDown;
-        } else {
-            const bool hoveredTimeline = increation::IncreationSession::isPointInTimelineBar(mx, my, vpW, vpH);
-            const bool hoveredDayNight = increation::IncreationSession::isPointInDayNightSlider(mx, my, vpW, vpH);
-            const bool justPressed = (mouseDown && !prevMouseDown);
-            if (justPressed) {
-                if (session.handleChronicleCardClick(mx, my, vpW, vpH)) {
-                    draggingTimeline = false;
-                    draggingDayNight = false;
-                } else if (hoveredDayNight) {
-                    draggingDayNight = true;
-                    draggingTimeline = false;
-                } else if (hoveredTimeline) {
-                    const int tabIdx = session.hitTestTimelineZoomTab(mx, my, vpW, vpH);
-                    if (tabIdx >= 0) {
-                        if (session.setTimelineZoomIndex(tabIdx, w, true)) {
-                            s_input.pendingRebuild = true;
-                        }
-                        draggingTimeline = false;
-                    } else {
-                        draggingTimeline = true;
-                    }
-                    draggingDayNight = false;
+        if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+            if (s->showHud && increation::ChronicleBridge::isPointInTimelineBar(static_cast<float>(mx), static_cast<float>(my), vpW, vpH)) {
+                const int tab = increation::ChronicleBridge::hitTestEraTab(static_cast<float>(mx), static_cast<float>(my), vpW, vpH);
+                if (tab >= 0) {
+                    s->bridge->setEraZoomIndex(tab, true);
+                    s->yearDirty = true;
+                    s->routesDirty = true;
                 } else {
-                    draggingTimeline = false;
-                    draggingDayNight = false;
-                    const bool shiftHeld = (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
-                                            glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS);
-                    if (shiftHeld) {
-                        if (session.fastTravelToMapClick(mx, my, vpW, vpH, w)) {
-                            s_input.pendingRebuild = true;
-                        }
+                    s->draggingTimeline = true;
+                    if (s->bridge->setYear(s->bridge->yearFromTimelineX(static_cast<float>(mx), vpW, vpH))) {
+                        s->yearDirty = true;
+                        s->routesDirty = true;
+                    }
+                }
+                return;
+            }
+            s->leftDown = true;
+            s->leftDownX = mx;
+            s->leftDownY = my;
+        } else if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE) {
+            if (s->draggingTimeline) {
+                s->draggingTimeline = false;
+                return;
+            }
+            if (s->leftDown) {
+                s->leftDown = false;
+                const double moved = std::hypot(mx - s->leftDownX, my - s->leftDownY);
+                if (moved < 5.0) {
+                    increation::ChronicleCardHud hitCard{};
+                    if (s->bridge->hitTestPoi(static_cast<float>(mx), static_cast<float>(my),
+                                              s->gpu->width(), s->gpu->height(),
+                                              s->baseTerrain->isReady() ? s->baseTerrain : nullptr,
+                                              s->tileTerrain->isReady() ? s->tileTerrain : nullptr,
+                                              s->controller->camera(), hitCard)) {
+                        s->card = hitCard;
+                    }
+                }
+            }
+        }
+
+        s->controller->onMouseButton(button, action, mods, mx, my);
+    });
+
+    glfwSetCursorPosCallback(win, [](GLFWwindow* w, double x, double y) {
+        auto* s = static_cast<InteractiveAppState*>(glfwGetWindowUserPointer(w));
+        if (!s) return;
+#ifdef __EMSCRIPTEN__
+        if (s->touchActive) return;
+        {
+            double cssW = 0.0, cssH = 0.0;
+            if (emscripten_get_element_css_size("#canvas", &cssW, &cssH) == EMSCRIPTEN_RESULT_SUCCESS &&
+                cssW > 1.0 && cssH > 1.0) {
+                x *= static_cast<double>(s->gpu->width()) / cssW;
+                y *= static_cast<double>(s->gpu->height()) / cssH;
+            }
+        }
+#endif
+        s->cursorX = x;
+        s->cursorY = y;
+        if (s->paletteOpen) return;
+
+        if (s->draggingTimeline) {
+            if (s->bridge->setYear(s->bridge->yearFromTimelineX(static_cast<float>(x),
+                                                                static_cast<float>(s->gpu->width()),
+                                                                static_cast<float>(s->gpu->height())))) {
+                s->yearDirty = true;
+                s->routesDirty = true;
+            }
+            return;
+        }
+        s->controller->onCursorPos(x, y, s->gpu->width(), s->gpu->height());
+    });
+
+    glfwSetScrollCallback(win, [](GLFWwindow* w, double, double yoffset) {
+        auto* s = static_cast<InteractiveAppState*>(glfwGetWindowUserPointer(w));
+        if (!s || s->paletteOpen) return;
+        s->controller->onScroll(yoffset);
+    });
+
+#ifdef __EMSCRIPTEN__
+    auto handleTouchEvent = [](int eventType, const EmscriptenTouchEvent* e, void* userData) -> EM_BOOL {
+        auto* s = static_cast<InteractiveAppState*>(userData);
+        if (!s || !e || s->paletteOpen) return EM_FALSE;
+
+        double cssW = 0.0, cssH = 0.0;
+        double scaleX = 1.0, scaleY = 1.0;
+        if (emscripten_get_element_css_size("#canvas", &cssW, &cssH) == EMSCRIPTEN_RESULT_SUCCESS &&
+            cssW > 1.0 && cssH > 1.0) {
+            scaleX = static_cast<double>(s->gpu->width()) / cssW;
+            scaleY = static_cast<double>(s->gpu->height()) / cssH;
+        }
+        const uint32_t vpW = s->gpu->width();
+        const uint32_t vpH = s->gpu->height();
+
+        auto getTouchPt = [&](int idx, double& ox, double& oy) {
+            ox = static_cast<double>(e->touches[idx].targetX) * scaleX;
+            oy = static_cast<double>(e->touches[idx].targetY) * scaleY;
+        };
+
+        // Count active touches still on the canvas (for touchend, changed touches are lifted)
+        int activeIdx[2] = {-1, -1};
+        int activeCount = 0;
+        for (int i = 0; i < e->numTouches; ++i) {
+            const bool isLifted = (eventType == EMSCRIPTEN_EVENT_TOUCHEND || eventType == EMSCRIPTEN_EVENT_TOUCHCANCEL) &&
+                                  e->touches[i].isChanged;
+            if (!isLifted) {
+                if (activeCount < 2) activeIdx[activeCount] = i;
+                ++activeCount;
+            }
+        }
+
+        if (eventType == EMSCRIPTEN_EVENT_TOUCHSTART) {
+            s->touchActive = true;
+            if (activeCount == 1) {
+                double x = 0.0, y = 0.0;
+                getTouchPt(activeIdx[0], x, y);
+                s->touchWasMulti = false;
+                s->touchDraggingTimeline = false;
+                s->touchDownX = x;
+                s->touchDownY = y;
+                s->touchLastX = x;
+                s->touchLastY = y;
+
+                if (s->showHud && increation::ChronicleBridge::isPointInTimelineBar(
+                        static_cast<float>(x), static_cast<float>(y),
+                        static_cast<float>(vpW), static_cast<float>(vpH))) {
+                    const int tab = increation::ChronicleBridge::hitTestEraTab(
+                        static_cast<float>(x), static_cast<float>(y),
+                        static_cast<float>(vpW), static_cast<float>(vpH));
+                    if (tab >= 0) {
+                        s->bridge->setEraZoomIndex(tab, true);
+                        s->yearDirty = true;
+                        s->routesDirty = true;
+                        s->touchDraggingTimeline = true;
                     } else {
-                        session.tryInspectMapClick(mx, my, vpW, vpH, w);
+                        s->touchDraggingTimeline = true;
+                        if (s->bridge->setYear(s->bridge->yearFromTimelineX(
+                                static_cast<float>(x), static_cast<float>(vpW), static_cast<float>(vpH)))) {
+                            s->yearDirty = true;
+                            s->routesDirty = true;
+                        }
                     }
                 }
-            } else if (!mouseDown) {
-                draggingTimeline = false;
-                draggingDayNight = false;
+            } else if (activeCount >= 2) {
+                double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+                getTouchPt(activeIdx[0], x0, y0);
+                getTouchPt(activeIdx[1], x1, y1);
+                s->touchWasMulti = true;
+                s->touchDraggingTimeline = false;
+                s->pinchLastDist = std::max(1.0, std::hypot(x1 - x0, y1 - y0));
+                s->pinchLastMidX = 0.5 * (x0 + x1);
+                s->pinchLastMidY = 0.5 * (y0 + y1);
+                s->pinchLastAngle = std::atan2(y1 - y0, x1 - x0);
+                s->pinchAccumRotDeg = 0.0;
+                s->pinchRotUnlocked = false;
             }
-            prevMouseDown = mouseDown;
-            session.setTimelineInteractionState(hoveredTimeline, draggingTimeline);
-            session.setDayNightSliderInteractionState(hoveredDayNight, draggingDayNight);
+            return EM_TRUE;
+        }
 
-            if (hoveredTimeline || hoveredDayNight || draggingTimeline || draggingDayNight) {
-                session.clearMapHover();
-            } else {
-                session.updateMapHover(mx, my, vpW, vpH, w);
-            }
+        if (eventType == EMSCRIPTEN_EVENT_TOUCHMOVE) {
+            if (activeCount == 1) {
+                double x = 0.0, y = 0.0;
+                getTouchPt(activeIdx[0], x, y);
+                if (s->touchDraggingTimeline) {
+                    if (s->bridge->setYear(s->bridge->yearFromTimelineX(
+                            static_cast<float>(x), static_cast<float>(vpW), static_cast<float>(vpH)))) {
+                        s->yearDirty = true;
+                        s->routesDirty = true;
+                    }
+                } else {
+                    const double dx = x - s->touchLastX;
+                    const double dy = y - s->touchLastY;
+                    s->controller->panByPixels(dx, dy, vpW, vpH);
+                }
+                s->touchLastX = x;
+                s->touchLastY = y;
+            } else if (activeCount >= 2) {
+                double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+                getTouchPt(activeIdx[0], x0, y0);
+                getTouchPt(activeIdx[1], x1, y1);
+                const double dist = std::max(1.0, std::hypot(x1 - x0, y1 - y0));
+                const double midX = 0.5 * (x0 + x1);
+                const double midY = 0.5 * (y0 + y1);
+                const double angle = std::atan2(y1 - y0, x1 - x0);
 
-            if (draggingDayNight) {
-                w.setUseDayNightCycle(false);
-                w.setTimeOfDay(increation::IncreationSession::timeOfDayFromSliderX(mx, vpW, vpH));
-            }
+                if (s->pinchLastDist > 1.0) {
+                    const double scaleFactor = std::clamp(dist / s->pinchLastDist, 0.5, 2.0);
+                    s->controller->zoomByScale(scaleFactor);
+                    s->controller->panByPixels(midX - s->pinchLastMidX, midY - s->pinchLastMidY, vpW, vpH);
 
-            if (draggingTimeline) {
-                const increation::HistoricalYear targetYear =
-                    session.yearFromTimelineX(mx, vpW, vpH);
-                if (targetYear != session.currentYear()) {
-                    if (session.setYear(targetYear, w, false)) {
-                        w.rebuildWorldGeometry(w.hero().pos.x, w.hero().pos.z);
-                        s_input.pendingRebuild = true;
+                    double dAng = angle - s->pinchLastAngle;
+                    constexpr double kPi = 3.14159265358979323846;
+                    while (dAng > kPi) dAng -= 2.0 * kPi;
+                    while (dAng < -kPi) dAng += 2.0 * kPi;
+                    const double dAngDeg = dAng * (180.0 / kPi);
+                    s->pinchAccumRotDeg += dAngDeg;
+                    if (!s->pinchRotUnlocked && std::abs(s->pinchAccumRotDeg) > 10.0) {
+                        s->pinchRotUnlocked = true;
+                    }
+                    if (s->pinchRotUnlocked) {
+                        s->controller->orbitByDegrees(-dAngDeg, 0.0);
                     }
                 }
+                s->pinchLastDist = dist;
+                s->pinchLastMidX = midX;
+                s->pinchLastMidY = midY;
+                s->pinchLastAngle = angle;
             }
+            return EM_TRUE;
         }
 
-        if (session.enforceWorldBoundsAndWrap(w)) {
-            s_input.pendingRebuild = true;
+        if (eventType == EMSCRIPTEN_EVENT_TOUCHEND || eventType == EMSCRIPTEN_EVENT_TOUCHCANCEL) {
+            if (activeCount == 1) {
+                // Smooth handoff from 2-finger pinch back to 1-finger pan
+                double x = 0.0, y = 0.0;
+                getTouchPt(activeIdx[0], x, y);
+                s->touchLastX = x;
+                s->touchLastY = y;
+                s->pinchLastDist = 0.0;
+            } else if (activeCount == 0) {
+                if (eventType == EMSCRIPTEN_EVENT_TOUCHEND && !s->touchWasMulti && !s->touchDraggingTimeline) {
+                    double endX = s->touchLastX;
+                    double endY = s->touchLastY;
+                    if (e->numTouches > 0) {
+                        getTouchPt(0, endX, endY);
+                    }
+                    const double moved = std::hypot(endX - s->touchDownX, endY - s->touchDownY);
+                    const double tapSlop = 16.0 * std::max(scaleX, 1.0);
+                    if (moved < tapSlop) {
+                        increation::ChronicleCardHud hitCard{};
+                        if (s->bridge->hitTestPoi(static_cast<float>(endX), static_cast<float>(endY),
+                                                  vpW, vpH,
+                                                  s->baseTerrain->isReady() ? s->baseTerrain : nullptr,
+                                                  s->tileTerrain->isReady() ? s->tileTerrain : nullptr,
+                                                  s->controller->camera(), hitCard)) {
+                            s->card = hitCard;
+                        } else if (s->card.visible) {
+                            s->card.visible = false;
+                        }
+                    }
+                }
+                s->touchActive = false;
+                s->touchDraggingTimeline = false;
+                s->touchWasMulti = false;
+                s->pinchLastDist = 0.0;
+            }
+            return EM_TRUE;
         }
 
-        const bool rebuild = s_input.pendingRebuild;
-        s_input.pendingRebuild = false;
-        return rebuild;
+        return EM_FALSE;
     };
 
-    return encharted::ChartRenderer::runInteractiveWindow(
-        world, scriptEngine, scriptPath, foley, width, height, frameCallback
-    );
+    emscripten_set_touchstart_callback("#canvas", &app, EM_TRUE, handleTouchEvent);
+    emscripten_set_touchmove_callback("#canvas", &app, EM_TRUE, handleTouchEvent);
+    emscripten_set_touchend_callback("#canvas", &app, EM_TRUE, handleTouchEvent);
+    emscripten_set_touchcancel_callback("#canvas", &app, EM_TRUE, handleTouchEvent);
+#endif
+
+    glfwSetCharCallback(win, [](GLFWwindow* w, unsigned int codepoint) {
+        auto* s = static_cast<InteractiveAppState*>(glfwGetWindowUserPointer(w));
+        if (!s || !s->paletteOpen) return;
+        if (codepoint >= 32 && codepoint < 127 && s->paletteQuery.size() < 48) {
+            s->paletteQuery.push_back(static_cast<char>(codepoint));
+            s->refreshPaletteHits();
+        }
+    });
+
+    glfwSetKeyCallback(win, [](GLFWwindow* w, int key, int, int action, int mods) {
+        auto* s = static_cast<InteractiveAppState*>(glfwGetWindowUserPointer(w));
+        if (!s || (action != GLFW_PRESS && action != GLFW_REPEAT)) return;
+
+        const bool ctrl = (mods & GLFW_MOD_CONTROL) != 0;
+        const bool shift = (mods & GLFW_MOD_SHIFT) != 0;
+
+        if (ctrl && (key == GLFW_KEY_K || key == GLFW_KEY_P) && action == GLFW_PRESS) {
+            s->paletteOpen = !s->paletteOpen;
+            if (s->paletteOpen) {
+                s->paletteQuery.clear();
+                s->refreshPaletteHits();
+            }
+            return;
+        }
+
+        if (s->paletteOpen) {
+            if (key == GLFW_KEY_ESCAPE) {
+                s->paletteOpen = false;
+            } else if (key == GLFW_KEY_BACKSPACE && !s->paletteQuery.empty()) {
+                s->paletteQuery.pop_back();
+                s->refreshPaletteHits();
+            } else if (key == GLFW_KEY_UP && !s->paletteHits.empty()) {
+                s->paletteSelected = (s->paletteSelected - 1 + static_cast<int>(s->paletteHits.size())) %
+                                     static_cast<int>(s->paletteHits.size());
+            } else if (key == GLFW_KEY_DOWN && !s->paletteHits.empty()) {
+                s->paletteSelected = (s->paletteSelected + 1) % static_cast<int>(s->paletteHits.size());
+            } else if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
+                s->executePaletteSelection();
+            }
+            return;
+        }
+
+        if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
+            if (s->card.visible) s->card.visible = false;
+        } else if (key == GLFW_KEY_MINUS || key == GLFW_KEY_LEFT_BRACKET) {
+            if (s->bridge->stepYear(shift ? -1 : -10)) { s->yearDirty = true; s->routesDirty = true; }
+        } else if (key == GLFW_KEY_EQUAL || key == GLFW_KEY_RIGHT_BRACKET) {
+            if (s->bridge->stepYear(shift ? 1 : 10)) { s->yearDirty = true; s->routesDirty = true; }
+        } else if (key == GLFW_KEY_COMMA) {
+            if (s->bridge->stepYear(-100)) { s->yearDirty = true; s->routesDirty = true; }
+        } else if (key == GLFW_KEY_PERIOD) {
+            if (s->bridge->stepYear(100)) { s->yearDirty = true; s->routesDirty = true; }
+        } else if (key == GLFW_KEY_0 && action == GLFW_PRESS) {
+            if (s->bridge->setYear(-960)) { s->yearDirty = true; s->routesDirty = true; }
+            s->showToast("Jumped to 960 BCE (United Monarchy)");
+        } else if (key == GLFW_KEY_R && action == GLFW_PRESS) {
+            s->controller->resetToDefault();
+            s->showToast("Camera reset to Levant overview");
+        } else if (key == GLFW_KEY_B && action == GLFW_PRESS) {
+            s->showEmpires = !s->showEmpires;
+            s->routesDirty = true;
+            s->showToast(s->showEmpires ? "Empire borders: ON" : "Empire borders: OFF");
+        } else if (key == GLFW_KEY_J && action == GLFW_PRESS) {
+            s->showRoutes = !s->showRoutes;
+            s->routesDirty = true;
+            s->showToast(s->showRoutes ? "Journeys & routes: ON" : "Journeys & routes: OFF");
+        } else if (key == GLFW_KEY_H && action == GLFW_PRESS) {
+            s->showHud = !s->showHud;
+        } else if (key == GLFW_KEY_K && action == GLFW_PRESS) {
+            const std::string snippet = s->controller->formatKeyframeJson(s->bridge->currentYear());
+            std::cout << "\n[Increation Keyframe Capture]\n" << snippet << "\n";
+            glfwSetClipboardString(w, snippet.c_str());
+            s->showToast("Camera + Year keyframe copied to clipboard & stdout");
+        }
+    });
+
+    std::cout << "[Increation] Interactive True-Scale Map Explorer Ready:\n"
+              << "  - Left-Drag: Pan | Right-Drag (or Shift+Drag): Orbit/Tilt | Scroll: Log Zoom (Valley <-> Globe)\n"
+              << "  - Ctrl+K: Search Cities, Biblical Events, Journeys, or Years | Click Pin: Chronicle Card\n"
+              << "  - Timeline: Drag Bottom Bar / Era Tabs | -/+ (+/-10y), Shift -/+ (+/-1y), ,/. (+/-100y)\n"
+              << "  - B: Toggle Empire Borders | J: Toggle Journeys | H: Clean Map Mode | K: Copy Camera Keyframe JSON\n";
+
+    auto prevTime = std::chrono::steady_clock::now();
+    const auto startTime = prevTime;
+
+    auto tickInteractiveFrame = [&]() {
+        gpu.pollEvents();
+        const auto now = std::chrono::steady_clock::now();
+        const double dtSec = std::clamp(std::chrono::duration<double>(now - prevTime).count(), 0.0, 0.1);
+        const double elapsed = std::chrono::duration<double>(now - startTime).count();
+        prevTime = now;
+
+        if (!app.paletteOpen) {
+            controller.update(
+                dtSec,
+                glfwGetKey(win, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(win, GLFW_KEY_UP) == GLFW_PRESS,
+                glfwGetKey(win, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(win, GLFW_KEY_DOWN) == GLFW_PRESS,
+                glfwGetKey(win, GLFW_KEY_A) == GLFW_PRESS || glfwGetKey(win, GLFW_KEY_LEFT) == GLFW_PRESS,
+                glfwGetKey(win, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(win, GLFW_KEY_RIGHT) == GLFW_PRESS,
+                glfwGetKey(win, GLFW_KEY_Q) == GLFW_PRESS,
+                glfwGetKey(win, GLFW_KEY_E) == GLFW_PRESS,
+                glfwGetKey(win, GLFW_KEY_PAGE_UP) == GLFW_PRESS,
+                glfwGetKey(win, GLFW_KEY_PAGE_DOWN) == GLFW_PRESS);
+        }
+
+        if (app.routesDirty || app.yearDirty) {
+            syncChronicleToGpu(bridge.currentYear(), app.showEmpires, app.showRoutes, false);
+            app.routesDirty = false;
+            app.yearDirty = false;
+        }
+
+        if (app.toastTimer > 0.0) {
+            app.toastTimer = std::max(0.0, app.toastTimer - dtSec);
+            if (app.toastTimer <= 0.0) app.toastText.clear();
+        }
+
+        const auto& cam = controller.camera();
+        increation::InteractiveHudState hud{};
+        hud.showInteractiveChrome = app.showHud;
+        hud.showYearBadge = true;
+        hud.currentYear = bridge.currentYear();
+        hud.yearText = increation::ChronicleBridge::formatYear(bridge.currentYear());
+        hud.eraTitle = increation::ChronicleBridge::eraTitleForYear(bridge.currentYear());
+
+        const auto& ez = increation::ChronicleBridge::eraZoomRange(bridge.eraZoomIndex());
+        hud.timelineMinYear = ez.minYear;
+        hud.timelineMaxYear = ez.maxYear;
+        hud.eraZoomIndex = bridge.eraZoomIndex();
+        for (int i = 0; i < increation::ChronicleBridge::kEraZoomCount; ++i) {
+            hud.eraTabLabels.push_back(increation::ChronicleBridge::eraZoomRange(i).shortLabel);
+        }
+
+        {
+            std::ostringstream oss;
+            oss << std::fixed << std::setprecision(2)
+                << cam.lat << "N, " << cam.lon << "E  |  Alt "
+                << std::setprecision(0) << (cam.altitudeM * 0.001) << " km";
+            if (tileTerrain.isReady()) {
+                oss << "  |  Z" << tileTerrain.activeZoom()
+                    << " (" << tileTerrain.cachedTileCount() << " tiles)";
+            }
+            oss << "  |  [Ctrl+K] Search  [K] Keyframe";
+            hud.telemetryText = oss.str();
+        }
+        hud.toastText = app.toastText;
+        hud.card = app.card;
+
+        hud.palette.open = app.paletteOpen;
+        hud.palette.query = app.paletteQuery;
+        hud.palette.selectedIndex = app.paletteSelected;
+        for (const auto& h : app.paletteHits) {
+            hud.palette.items.push_back({h.category, h.title, h.subtitle});
+        }
+
+        renderFullFrame(cam, elapsed, &hud);
+    };
+
+#ifdef __EMSCRIPTEN__
+    auto* webTick = new std::function<void()>(tickInteractiveFrame);
+    emscripten_set_main_loop_arg(
+        [](void* arg) { (*static_cast<std::function<void()>*>(arg))(); },
+        webTick,
+        0,
+        true);
+#else
+    while (!gpu.shouldClose()) {
+        tickInteractiveFrame();
+    }
+#endif
+
+    overlayPass.shutdown();
+    postFx.shutdown();
+    crossPass.shutdown();
+    ribbonPass.shutdown();
+    insetTerrain.shutdown();
+    baseTerrain.shutdown();
+    tileTerrain.shutdown();
+    globePass.shutdown();
+    gpu.shutdown();
+    return 0;
 }

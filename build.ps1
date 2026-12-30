@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Native build script for Increation (2.5D Living Cartography Earth-History Engine).
 
@@ -21,7 +21,7 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "  Increation 2.5D Living Cartography Earth-History Engine (Native Build)" -ForegroundColor Cyan
+Write-Host "  Increation v2 — True-Scale Interactive Historical Map & Video Engine" -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 
 if ($Clean -and (Test-Path "build")) {
@@ -52,13 +52,11 @@ function Format-ByteSize([long]$Bytes) {
 }
 
 $runtimeItems = @(
-    @{ Path = $exePath;                                                      Label = "increation.exe";                  Desc = "Native 2.5D Earth-History & Encharted Binary" },
-    @{ Path = (Join-Path $exeDir "wgpu_native.dll");                         Label = "wgpu_native.dll";                 Desc = "WebGPU Native Graphics Runtime" },
-    @{ Path = (Join-Path $PSScriptRoot "scenes\biblical_world.eats");        Label = "scenes/biblical_world.eats";      Desc = "Full Earth Eatscript Entry Scene" },
-    @{ Path = (Join-Path $PSScriptRoot "data\earth_global.dem16");           Label = "data/earth_global.dem16";         Desc = "Global 16-bit Elevation & Bathymetry DEM" },
-    @{ Path = (Join-Path $PSScriptRoot "data\earth_global.clim");            Label = "data/earth_global.clim";          Desc = "Global Temperature & Moisture Climate Grid" },
-    @{ Path = (Join-Path $PSScriptRoot "data\earth_global.rivers");          Label = "data/earth_global.rivers";        Desc = "Natural Earth 1:50m Major River Polylines" },
-    @{ Path = (Join-Path $PSScriptRoot "data\biblical_world_chronicle.json"); Label = "data/biblical_world_chronicle.json"; Desc = "Event-Sourced Biblical & Worldwide Chronicle" }
+    @{ Path = $exePath;                                                      Label = "increation.exe";                          Desc = "Native True-Scale WebGPU Map & Video Binary" },
+    @{ Path = (Join-Path $exeDir "wgpu_native.dll");                         Label = "wgpu_native.dll";                         Desc = "WebGPU Native Graphics Runtime" },
+    @{ Path = (Join-Path $PSScriptRoot "data\biblical_world_chronicle.json"); Label = "data/biblical_world_chronicle.json";      Desc = "Event-Sourced Biblical & Worldwide Chronicle" },
+    @{ Path = (Join-Path $PSScriptRoot "data\regions\ancient_near_east\height_fine.f32"); Label = "data/regions/ancient_near_east"; Desc = "Macro Ancient Near East DEM + Imagery Pack" },
+    @{ Path = (Join-Path $PSScriptRoot "data\regions\galilee_inset\height_fine.f32");     Label = "data/regions/galilee_inset";     Desc = "High-Res Sea of Galilee Nested Inset" }
 )
 
 Write-Host ("`n  {0,-36} {1,12}   {2}" -f "Runtime File", "Size", "Description") -ForegroundColor Yellow

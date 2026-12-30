@@ -1,0 +1,29 @@
+{
+  "style": "map-explainer",
+  "colors": {
+    "deep_sea": "#0E2230",
+    "shallows": "#1F5A5C",
+    "sand_highlight": "#E8D2A6",
+    "data_amber": "#FFA63D",
+    "data_amber_core": "#FFC36B",
+    "boundaries": "#D9E6EE",
+    "traffic": "#F4E6CF",
+    "rulers": "#F6EEE0",
+    "land_ink": "#2B2119",
+    "sea_type": "#BCDBE6",
+    "comparison_teal": "#2FA3B0",
+    "comparison_range": "#8FD6DE"
+  },
+  "terrain": {
+    "vertical_exaggeration": 3.0,
+    "sun_elevation_deg": 20.0,
+    "sun_azimuth_deg": 245.0
+  },
+  "typography": {
+    "region_tracking_em": 0.30,
+    "region_size_px_1080p": 30,
+    "sea_size_px_1080p": 21,
+    "site_size_px_1080p": 15,
+    "metric_size_px_1080p": 84
+  }
+}

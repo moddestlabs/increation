@@ -1,0 +1,20 @@
+{
+  "fine": {
+    "zoom": 5,
+    "width": 1536,
+    "height": 1024,
+    "lat_min": 11.178401873711781,
+    "lat_max": 48.92249926375824,
+    "lon_min": -11.25,
+    "lon_max": 56.25,
+    "merc_x_min": -1252344.2714243277,
+    "merc_x_max": 6261721.357121638,
+    "merc_y_min": 1252344.2714243277,
+    "merc_y_max": 6261721.35712164,
+    "min_elev_m": -5226.0,
+    "max_elev_m": 4441.0,
+    "height_file": "height_fine.f32",
+    "albedo_file": "albedo_fine.png",
+    "water_mask_file": "water_mask_fine.png"
+  }
+}

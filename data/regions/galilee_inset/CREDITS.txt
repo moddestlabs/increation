@@ -1,0 +1,11 @@
+EatsFilm Geo-Data Attribution Log
+Downloaded: 2026-12-08T05:53:48Z
+Bounding Box: 32.2500..33.7243N, 34.8047..36.2109E
+
+1. Elevation: AWS Terrain Tiles (Terrarium format: SRTM, GMTED, ETOPO1, GEBCO)
+   URL: https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png
+   License: Public / Open Data (attribution required)
+
+2. Satellite Imagery: Sentinel-2 cloudless 2016 by EOX IT Services GmbH
+   URL: https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg
+   License: CC BY 4.0 (https://s2maps.eu)
