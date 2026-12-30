@@ -567,20 +567,12 @@ int main(int argc, char** argv) {
     glfwSetMouseButtonCallback(win, [](GLFWwindow* w, int button, int action, int mods) {
         auto* s = static_cast<InteractiveAppState*>(glfwGetWindowUserPointer(w));
         if (!s || s->paletteOpen) return;
+#ifdef __EMSCRIPTEN__
+        if (s->touchActive) return;
+#endif
 
         double mx = 0.0, my = 0.0;
         glfwGetCursorPos(w, &mx, &my);
-#ifdef __EMSCRIPTEN__
-        if (s->touchActive) return;
-        {
-            double cssW = 0.0, cssH = 0.0;
-            if (emscripten_get_element_css_size("#canvas", &cssW, &cssH) == EMSCRIPTEN_RESULT_SUCCESS &&
-                cssW > 1.0 && cssH > 1.0) {
-                mx *= static_cast<double>(s->gpu->width()) / cssW;
-                my *= static_cast<double>(s->gpu->height()) / cssH;
-            }
-        }
-#endif
         const float vpW = static_cast<float>(s->gpu->width());
         const float vpH = static_cast<float>(s->gpu->height());
 
@@ -632,14 +624,6 @@ int main(int argc, char** argv) {
         if (!s) return;
 #ifdef __EMSCRIPTEN__
         if (s->touchActive) return;
-        {
-            double cssW = 0.0, cssH = 0.0;
-            if (emscripten_get_element_css_size("#canvas", &cssW, &cssH) == EMSCRIPTEN_RESULT_SUCCESS &&
-                cssW > 1.0 && cssH > 1.0) {
-                x *= static_cast<double>(s->gpu->width()) / cssW;
-                y *= static_cast<double>(s->gpu->height()) / cssH;
-            }
-        }
 #endif
         s->cursorX = x;
         s->cursorY = y;
@@ -679,8 +663,8 @@ int main(int argc, char** argv) {
         const uint32_t vpH = s->gpu->height();
 
         auto getTouchPt = [&](int idx, double& ox, double& oy) {
-            ox = static_cast<double>(e->touches[idx].targetX) * scaleX;
-            oy = static_cast<double>(e->touches[idx].targetY) * scaleY;
+            ox = static_cast<double>(e->touches[idx].clientX) * scaleX;
+            oy = static_cast<double>(e->touches[idx].clientY) * scaleY;
         };
 
         // Count active touches still on the canvas (for touchend, changed touches are lifted)
@@ -836,10 +820,10 @@ int main(int argc, char** argv) {
         return EM_FALSE;
     };
 
-    emscripten_set_touchstart_callback("#canvas", &app, EM_TRUE, handleTouchEvent);
-    emscripten_set_touchmove_callback("#canvas", &app, EM_TRUE, handleTouchEvent);
-    emscripten_set_touchend_callback("#canvas", &app, EM_TRUE, handleTouchEvent);
-    emscripten_set_touchcancel_callback("#canvas", &app, EM_TRUE, handleTouchEvent);
+    emscripten_set_touchstart_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, &app, EM_TRUE, handleTouchEvent);
+    emscripten_set_touchmove_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, &app, EM_TRUE, handleTouchEvent);
+    emscripten_set_touchend_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, &app, EM_TRUE, handleTouchEvent);
+    emscripten_set_touchcancel_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, &app, EM_TRUE, handleTouchEvent);
 #endif
 
     glfwSetCharCallback(win, [](GLFWwindow* w, unsigned int codepoint) {
