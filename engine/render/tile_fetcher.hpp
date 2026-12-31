@@ -36,16 +36,15 @@ struct DecodedTile {
     TileKey key{};
     uint32_t width = 256;
     uint32_t height = 256;
-    std::vector<float> heightsM;       // 256x256 float32 meters
-    std::vector<uint8_t> albedoRgba;   // 256x256x4 RGBA8
-    std::vector<uint8_t> waterMask;    // 256x256 R8 (0 = land, 255 = water)
+    std::vector<float> heightsM;       // 256x256 float32 meters (true bathymetry + land elevation)
+    std::vector<uint8_t> waterMask;    // 256x256 R8 (0 = land, 128 = ancient inland lake, 255 = ocean/sea)
     bool valid = false;
 };
 
 /**
  * Asynchronous background tile fetcher with persistent local disk cache.
- * Downloads AWS Terrarium DEM tiles + EOX Sentinel-2 Cloudless 2016 imagery
- * via native WinHTTP (zero external deps), decodes on worker threads, and
+ * Downloads AWS Terrarium DEM tiles via native WinHTTP (or Emscripten fetch),
+ * decodes true elevation & historical water/basin masks on worker threads, and
  * delivers ready-to-upload DecodedTile payloads to the render thread.
  */
 class TileFetcher {

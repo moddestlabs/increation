@@ -1,4 +1,5 @@
 #include "render/tile_terrain_pass.hpp"
+#include "increation/earth_atlas.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -104,6 +105,9 @@ struct TileUniforms {
     float waterDeep[4];
     float waterShallow[4];
     float clipPlane[4];
+    float geoBounds[4];     // x = lonMinDeg, y = lonMaxDeg, z = latMaxDeg, w = latMinDeg
+    float epochParams[4];   // x = seaLevelM, y = moistureBias, z = floraFactor, w = tempBias
+    float genesisParams[4]; // x = lightFactor, y = skyClear, z = landEmergence, w = celestialFactor
 };
 static_assert(sizeof(TileUniforms) <= 256, "TileUniforms must fit in 256-byte dynamic stride");
 
@@ -119,7 +123,8 @@ bool TileTerrainPass::initialize(WgpuContext& gpu,
                                  WGPUTextureFormat targetFormat,
                                  float verticalExaggeration,
                                  float sunElevationDeg,
-                                 float sunAzimuthDeg) {
+                                 float sunAzimuthDeg,
+                                 const std::string& climatePath) {
     shutdown();
 
     verticalExaggeration_ = verticalExaggeration;
@@ -136,6 +141,22 @@ bool TileTerrainPass::initialize(WgpuContext& gpu,
         sd.mipmapFilter = WGPUMipmapFilterMode_Linear;
         sd.maxAnisotropy = 1;
         sampler_ = wgpuDeviceCreateSampler(gpu.device(), &sd);
+    }
+
+    {
+        WGPUSamplerDescriptor csd{};
+        csd.addressModeU = WGPUAddressMode_Repeat;
+        csd.addressModeV = WGPUAddressMode_ClampToEdge;
+        csd.addressModeW = WGPUAddressMode_ClampToEdge;
+        csd.magFilter = WGPUFilterMode_Linear;
+        csd.minFilter = WGPUFilterMode_Linear;
+        csd.mipmapFilter = WGPUMipmapFilterMode_Linear;
+        csd.maxAnisotropy = 1;
+        climateSampler_ = wgpuDeviceCreateSampler(gpu.device(), &csd);
+    }
+
+    if (!buildClimateTexture(gpu, climatePath)) {
+        return false;
     }
 
     {
@@ -165,8 +186,97 @@ bool TileTerrainPass::initialize(WgpuContext& gpu,
     }
 
     ready_ = true;
-    std::cout << "[Increation TileTerrain] Streaming quadtree ready (cache: " << cacheDir << ", z="
+    std::cout << "[Increation TileTerrain] Procedural biome & DEM quadtree ready (cache: " << cacheDir << ", z="
               << kMinZoom << ".." << kMaxZoom << ")\n";
+    return true;
+}
+
+void TileTerrainPass::setGenesisState(const GenesisRenderState& state) noexcept {
+    epochParams_.seaLevelM = state.seaLevelOffsetM;
+    epochParams_.moistureBias = state.moistureBias;
+    epochParams_.floraFactor = state.floraFactor;
+    epochParams_.tempBias = state.tempBias;
+    epochParams_.lightFactor = state.lightFactor;
+    epochParams_.skyClear = state.skyClear;
+    epochParams_.landEmergence = state.landEmergence;
+    epochParams_.celestialFactor = state.celestialFactor;
+}
+
+void TileTerrainPass::setHistoricalYear(int32_t year) noexcept {
+    const ChronoPoint pt = ChronoTimeline::evaluate(ChronoTimeline::orderKeyFromYear(year));
+    setGenesisState(pt.renderState);
+}
+
+bool TileTerrainPass::buildClimateTexture(WgpuContext& gpu, const std::string& climatePath) {
+    EarthClimateGrid grid{};
+    bool loaded = false;
+    if (!climatePath.empty()) {
+        std::string err;
+        loaded = grid.loadFromFile(climatePath, &err);
+        if (loaded) {
+            std::cout << "[Increation TileTerrain] Loaded global climate grid: " << climatePath
+                      << " (" << grid.width << "x" << grid.height << ")\n";
+        } else {
+            std::cerr << "[Increation TileTerrain] Climate grid unavailable (" << err
+                      << "), using analytical fallback.\n";
+        }
+    }
+
+    uint32_t w = 256;
+    uint32_t h = 128;
+    std::vector<uint8_t> rgba;
+
+    if (loaded && grid.valid()) {
+        w = grid.width;
+        h = grid.height;
+        rgba.resize(static_cast<size_t>(w) * h * 4u);
+        for (size_t i = 0; i < static_cast<size_t>(w) * h; ++i) {
+            rgba[i * 4u + 0u] = grid.temperature[i];
+            rgba[i * 4u + 1u] = grid.moisture[i];
+            rgba[i * 4u + 2u] = 0u;
+            rgba[i * 4u + 3u] = 255u;
+        }
+    } else {
+        rgba.resize(static_cast<size_t>(w) * h * 4u);
+        for (uint32_t y = 0; y < h; ++y) {
+            const float latDeg = 90.0f - (static_cast<float>(y) + 0.5f) / static_cast<float>(h) * 180.0f;
+            const float absLat = std::abs(latDeg);
+            const float temp = std::clamp(1.0f - std::pow(absLat / 86.0f, 1.35f), 0.0f, 1.0f);
+            // Hadley-cell moisture bands: wet equator, dry subtropics (~20-32 deg), temperate mid-latitudes
+            const float eqWet = std::exp(-std::pow(absLat / 14.0f, 2.0f)) * 0.55f;
+            const float subDry = std::exp(-std::pow((absLat - 26.0f) / 10.0f, 2.0f)) * 0.42f;
+            const float tempWet = std::exp(-std::pow((absLat - 50.0f) / 14.0f, 2.0f)) * 0.32f;
+            const float baseMoist = std::clamp(0.42f + eqWet + tempWet - subDry, 0.05f, 0.95f);
+            for (uint32_t x = 0; x < w; ++x) {
+                const size_t i = static_cast<size_t>(y) * w + x;
+                rgba[i * 4u + 0u] = static_cast<uint8_t>(std::lround(temp * 255.0f));
+                rgba[i * 4u + 1u] = static_cast<uint8_t>(std::lround(baseMoist * 255.0f));
+                rgba[i * 4u + 2u] = 0u;
+                rgba[i * 4u + 3u] = 255u;
+            }
+        }
+    }
+
+    WGPUTextureDescriptor td{};
+    td.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
+    td.dimension = WGPUTextureDimension_2D;
+    td.size = {w, h, 1};
+    td.format = WGPUTextureFormat_RGBA8Unorm;
+    td.mipLevelCount = 1;
+    td.sampleCount = 1;
+    climateTex_ = wgpuDeviceCreateTexture(gpu.device(), &td);
+    if (!climateTex_) return false;
+    climateView_ = wgpuTextureCreateView(climateTex_, nullptr);
+    if (!climateView_) return false;
+
+    WGPUTexelCopyTextureInfo dst{};
+    dst.texture = climateTex_;
+    dst.aspect = WGPUTextureAspect_All;
+    WGPUTexelCopyBufferLayout layout{};
+    layout.bytesPerRow = w * 4u;
+    layout.rowsPerImage = h;
+    WGPUExtent3D ext{w, h, 1};
+    wgpuQueueWriteTexture(gpu.queue(), &dst, rgba.data(), rgba.size(), &layout, &ext);
     return true;
 }
 
@@ -186,7 +296,7 @@ bool TileTerrainPass::buildPipeline(WgpuContext& gpu, const std::string& wgslPat
     WGPUShaderModule mod = wgpuDeviceCreateShaderModule(gpu.device(), &smd);
     if (!mod) return false;
 
-    WGPUBindGroupLayoutEntry entries[5]{};
+    WGPUBindGroupLayoutEntry entries[6]{};
     entries[0].binding = 0;
     entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     entries[0].buffer.type = WGPUBufferBindingType_Uniform;
@@ -198,7 +308,7 @@ bool TileTerrainPass::buildPipeline(WgpuContext& gpu, const std::string& wgslPat
     entries[1].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
 
     entries[2].binding = 2;
-    entries[2].visibility = WGPUShaderStage_Fragment;
+    entries[2].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     entries[2].texture.sampleType = WGPUTextureSampleType_Float;
     entries[2].texture.viewDimension = WGPUTextureViewDimension_2D;
 
@@ -211,8 +321,12 @@ bool TileTerrainPass::buildPipeline(WgpuContext& gpu, const std::string& wgslPat
     entries[4].visibility = WGPUShaderStage_Fragment;
     entries[4].sampler.type = WGPUSamplerBindingType_Filtering;
 
+    entries[5].binding = 5;
+    entries[5].visibility = WGPUShaderStage_Fragment;
+    entries[5].sampler.type = WGPUSamplerBindingType_Filtering;
+
     WGPUBindGroupLayoutDescriptor bgld{};
-    bgld.entryCount = 5;
+    bgld.entryCount = 6;
     bgld.entries = entries;
     bindGroupLayout_ = wgpuDeviceCreateBindGroupLayout(gpu.device(), &bgld);
 
@@ -248,6 +362,7 @@ bool TileTerrainPass::buildPipeline(WgpuContext& gpu, const std::string& wgslPat
     ds.depthCompare = WGPUCompareFunction_Less;
 
     WGPURenderPipelineDescriptor rpd{};
+    rpd.label = makeStrViewLit("tile_terrain_pipeline");
     rpd.layout = pl;
     rpd.vertex.module = mod;
     rpd.vertex.entryPoint = makeStrViewLit("vs_main");
@@ -332,8 +447,6 @@ void TileTerrainPass::releaseGpuTile(GpuTile& t) {
     if (t.bindGroup) { wgpuBindGroupRelease(t.bindGroup); t.bindGroup = nullptr; }
     if (t.waterView) { wgpuTextureViewRelease(t.waterView); t.waterView = nullptr; }
     if (t.waterTex) { wgpuTextureRelease(t.waterTex); t.waterTex = nullptr; }
-    if (t.albedoView) { wgpuTextureViewRelease(t.albedoView); t.albedoView = nullptr; }
-    if (t.albedoTex) { wgpuTextureRelease(t.albedoTex); t.albedoTex = nullptr; }
     if (t.heightBuf) { wgpuBufferRelease(t.heightBuf); t.heightBuf = nullptr; }
 }
 
@@ -365,6 +478,7 @@ void TileTerrainPass::uploadCompletedTiles(WgpuContext& gpu) {
         gt->key = dt.key;
         gt->lastUsedFrame = frameCounter_;
         gt->cpuHeightsM = std::move(dt.heightsM);
+        gt->cpuWaterMask = std::move(dt.waterMask);
 
         // Height storage buffer (256x256 float32)
         const uint64_t hBytes = gt->cpuHeightsM.size() * sizeof(float);
@@ -374,29 +488,7 @@ void TileTerrainPass::uploadCompletedTiles(WgpuContext& gpu) {
         gt->heightBuf = wgpuDeviceCreateBuffer(gpu.device(), &hbd);
         wgpuQueueWriteBuffer(gpu.queue(), gt->heightBuf, 0, gt->cpuHeightsM.data(), hBytes);
 
-        // Albedo RGBA8 texture
-        {
-            WGPUTextureDescriptor td{};
-            td.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
-            td.dimension = WGPUTextureDimension_2D;
-            td.size = {dt.width, dt.height, 1};
-            td.format = WGPUTextureFormat_RGBA8Unorm;
-            td.mipLevelCount = 1;
-            td.sampleCount = 1;
-            gt->albedoTex = wgpuDeviceCreateTexture(gpu.device(), &td);
-            gt->albedoView = wgpuTextureCreateView(gt->albedoTex, nullptr);
-
-            WGPUTexelCopyTextureInfo dst{};
-            dst.texture = gt->albedoTex;
-            dst.aspect = WGPUTextureAspect_All;
-            WGPUTexelCopyBufferLayout layout{};
-            layout.bytesPerRow = dt.width * 4u;
-            layout.rowsPerImage = dt.height;
-            WGPUExtent3D ext{dt.width, dt.height, 1};
-            wgpuQueueWriteTexture(gpu.queue(), &dst, dt.albedoRgba.data(), dt.albedoRgba.size(), &layout, &ext);
-        }
-
-        // Water mask R8 texture
+        // Water/basin classification R8 texture (0 = land, 128 = ancient lake, 255 = ocean)
         {
             WGPUTextureDescriptor td{};
             td.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
@@ -415,19 +507,20 @@ void TileTerrainPass::uploadCompletedTiles(WgpuContext& gpu) {
             layout.bytesPerRow = dt.width;
             layout.rowsPerImage = dt.height;
             WGPUExtent3D ext{dt.width, dt.height, 1};
-            wgpuQueueWriteTexture(gpu.queue(), &dst, dt.waterMask.data(), dt.waterMask.size(), &layout, &ext);
+            wgpuQueueWriteTexture(gpu.queue(), &dst, gt->cpuWaterMask.data(), gt->cpuWaterMask.size(), &layout, &ext);
         }
 
-        WGPUBindGroupEntry bgE[5]{};
+        WGPUBindGroupEntry bgE[6]{};
         bgE[0].binding = 0; bgE[0].buffer = slotUniformBuf_; bgE[0].size = sizeof(TileUniforms);
         bgE[1].binding = 1; bgE[1].buffer = gt->heightBuf;   bgE[1].size = hBytes;
-        bgE[2].binding = 2; bgE[2].textureView = gt->albedoView;
-        bgE[3].binding = 3; bgE[3].textureView = gt->waterView;
+        bgE[2].binding = 2; bgE[2].textureView = gt->waterView;
+        bgE[3].binding = 3; bgE[3].textureView = climateView_;
         bgE[4].binding = 4; bgE[4].sampler = sampler_;
+        bgE[5].binding = 5; bgE[5].sampler = climateSampler_;
 
         WGPUBindGroupDescriptor bgd{};
         bgd.layout = bindGroupLayout_;
-        bgd.entryCount = 5;
+        bgd.entryCount = 6;
         bgd.entries = bgE;
         gt->bindGroup = wgpuDeviceCreateBindGroup(gpu.device(), &bgd);
 
@@ -474,7 +567,13 @@ float TileTerrainPass::sampleElevationM(double lat, double lon) const {
         const double v = std::clamp(fy - std::floor(fy), 0.0, 1.0);
         const uint32_t px = std::min(255u, static_cast<uint32_t>(u * 255.0));
         const uint32_t py = std::min(255u, static_cast<uint32_t>(v * 255.0));
-        return it->second->cpuHeightsM[static_cast<size_t>(py) * 256u + px];
+        const size_t idx = static_cast<size_t>(py) * 256u + px;
+        const float h = it->second->cpuHeightsM[idx];
+        const bool isOcean = !it->second->cpuWaterMask.empty() && it->second->cpuWaterMask[idx] >= 200u;
+        if (isOcean || epochParams_.seaLevelM > 1.0f) {
+            return std::max(h, epochParams_.seaLevelM);
+        }
+        return h;
     }
     return 0.0f;
 }
@@ -659,6 +758,26 @@ void TileTerrainPass::render(WgpuContext& gpu,
             tu.clipPlane[2] = clipPlane[2];
             tu.clipPlane[3] = clipPlane[3];
 
+            const double invN = 1.0 / static_cast<double>(n);
+            const double lonMin = (static_cast<double>(tx) * invN) * 360.0 - 180.0;
+            const double lonMax = (static_cast<double>(tx + 1) * invN) * 360.0 - 180.0;
+            const double latMax = std::atan(std::sinh(kPi * (1.0 - 2.0 * static_cast<double>(ty) * invN))) * (180.0 / kPi);
+            const double latMin = std::atan(std::sinh(kPi * (1.0 - 2.0 * static_cast<double>(ty + 1) * invN))) * (180.0 / kPi);
+            tu.geoBounds[0] = static_cast<float>(lonMin);
+            tu.geoBounds[1] = static_cast<float>(lonMax);
+            tu.geoBounds[2] = static_cast<float>(latMax);
+            tu.geoBounds[3] = static_cast<float>(latMin);
+
+            tu.epochParams[0] = epochParams_.seaLevelM;
+            tu.epochParams[1] = epochParams_.moistureBias;
+            tu.epochParams[2] = epochParams_.floraFactor;
+            tu.epochParams[3] = epochParams_.tempBias;
+
+            tu.genesisParams[0] = epochParams_.lightFactor;
+            tu.genesisParams[1] = epochParams_.skyClear;
+            tu.genesisParams[2] = epochParams_.landEmergence;
+            tu.genesisParams[3] = epochParams_.celestialFactor;
+
             const uint32_t slotIdx = static_cast<uint32_t>(draws.size());
             const uint32_t offset = slotIdx * kUniformStride;
             std::memcpy(uniformScratch.data() + offset, &tu, sizeof(TileUniforms));
@@ -715,6 +834,9 @@ void TileTerrainPass::shutdown() {
     if (bindGroupLayout_) { wgpuBindGroupLayoutRelease(bindGroupLayout_); bindGroupLayout_ = nullptr; }
     if (depthView_) { wgpuTextureViewRelease(depthView_); depthView_ = nullptr; }
     if (depthTex_) { wgpuTextureRelease(depthTex_); depthTex_ = nullptr; }
+    if (climateView_) { wgpuTextureViewRelease(climateView_); climateView_ = nullptr; }
+    if (climateTex_) { wgpuTextureRelease(climateTex_); climateTex_ = nullptr; }
+    if (climateSampler_) { wgpuSamplerRelease(climateSampler_); climateSampler_ = nullptr; }
     if (sampler_) { wgpuSamplerRelease(sampler_); sampler_ = nullptr; }
     if (indexBuf_) { wgpuBufferRelease(indexBuf_); indexBuf_ = nullptr; }
     if (vertexBuf_) { wgpuBufferRelease(vertexBuf_); vertexBuf_ = nullptr; }

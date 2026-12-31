@@ -1,5 +1,6 @@
 #pragma once
 
+#include "increation/chrono_timeline.hpp"
 #include "increation/history_chronicle.hpp"
 #include "core/timeline.hpp"
 #include "render/globe_pass.hpp"
@@ -16,13 +17,13 @@ namespace increation {
 struct EraZoomRange {
     const char* label;
     const char* shortLabel;
-    HistoricalYear minYear;
-    HistoricalYear maxYear;
-    HistoricalYear defaultJumpYear;
+    double minOrderKey;
+    double maxOrderKey;
+    double defaultOrderKey;
 };
 
 struct SearchHit {
-    enum class Kind { City, Event, Journey, Era, DirectYear };
+    enum class Kind { City, Event, Journey, Era, DirectYear, ChronoMilestone };
     Kind kind = Kind::City;
     std::string id;
     std::string title;
@@ -32,7 +33,9 @@ struct SearchHit {
     double lon = 35.2345;
     double targetAltM = 280000.0;
     HistoricalYear targetYear = -960;
+    double targetOrderKey = 0.0;
     bool hasYear = false;
+    bool hasOrderKey = false;
     bool hasLocation = false;
     int score = 0;
 };
@@ -60,6 +63,8 @@ public:
     ChronicleBridge() = default;
 
     bool loadChronicle(const std::string& jsonPath, std::string* outError = nullptr);
+    bool setOrderKey(double orderKey, bool force = false);
+    bool stepOrderKey(double deltaOrder);
     bool setYear(HistoricalYear year, bool force = false);
     bool stepYear(int32_t deltaYears);
 
@@ -88,12 +93,14 @@ public:
     std::vector<SearchHit> search(const std::string& query) const;
 
     // Interactive timeline bar layout & hit testing (matches OverlayPass rendering)
-    static constexpr int kEraZoomCount = 4;
+    static constexpr int kEraZoomCount = 5;
     static const EraZoomRange& eraZoomRange(int idx);
     static TimelineBarGeom computeTimelineBarGeom(float vpW, float vpH);
     static bool isPointInTimelineBar(float mx, float my, float vpW, float vpH);
     static int hitTestEraTab(float mx, float my, float vpW, float vpH);
+    double orderKeyFromTimelineX(float mx, float vpW, float vpH) const;
     HistoricalYear yearFromTimelineX(float mx, float vpW, float vpH) const;
+    float timelineFractionForOrderKey(double orderKey) const;
 
     int eraZoomIndex() const { return eraZoomIdx_; }
     void setEraZoomIndex(int idx, bool jumpIfOutOfRange = true);
@@ -101,6 +108,8 @@ public:
     static std::string formatYear(HistoricalYear year);
     static std::string eraTitleForYear(HistoricalYear year);
 
+    double currentOrderKey() const { return currentOrderKey_; }
+    const ChronoPoint& chronoPoint() const { return chronoPoint_; }
     HistoricalYear currentYear() const { return currentYear_; }
     const HistoryChronicle& chronicle() const { return chronicle_; }
     const WorldEpochSnapshot& snapshot() const { return snapshot_; }
@@ -111,8 +120,10 @@ private:
 
     HistoryChronicle chronicle_{};
     WorldEpochSnapshot snapshot_{};
+    double currentOrderKey_ = 3040.0; // 960 BCE default
+    ChronoPoint chronoPoint_{};
     HistoricalYear currentYear_ = -960;
-    int eraZoomIdx_ = 0;
+    int eraZoomIdx_ = 1; // FULL by default
     bool loaded_ = false;
 };
 

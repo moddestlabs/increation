@@ -1,7 +1,8 @@
-// EatsFilm — HDR Selective Bloom, ACES Filmic Grade, Vignette & Film Grain (STYLE.md §2 & §5)
+// EatsFilm — HDR Selective Bloom, Tilt-Shift Focus Blur, ACES Filmic Grade, Vignette & Film Grain (STYLE.md §2 & §5)
 
 struct PostFxUniforms {
     params: vec4<f32>, // x = inv_w, y = inv_h, z = time_sec, w = bloom_strength
+    tilt: vec4<f32>,   // x = tilt_shift (0..1), y = focus_y, z = globe_blend (0..1), w = unused
 };
 
 @group(0) @binding(0) var<uniform> u: PostFxUniforms;
@@ -49,8 +50,39 @@ fn film_grain(uv: vec2<f32>, t: f32) -> f32 {
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let base = textureSample(hdr_tex, linear_sampler, in.uv).rgb;
     let px = vec2<f32>(u.params.x, u.params.y);
+    let globe_fade = 1.0 - smoothstep(0.05, 0.45, u.tilt.z);
+    let tilt_strength = u.tilt.x * globe_fade;
+
+    var base = textureSample(hdr_tex, linear_sampler, in.uv).rgb;
+
+    // Optional single-pass Tilt-Shift depth blur focusing on the center viewpoint
+    if (tilt_strength > 0.005) {
+        let dy = in.uv.y - u.tilt.y;
+        let band_dist = select(abs(dy) * 1.15, abs(dy) * 1.45, dy < 0.0);
+        let radial_dist = length((in.uv - vec2<f32>(0.5, u.tilt.y)) * vec2<f32>(0.55, 1.0));
+        let focus_dist = mix(band_dist, radial_dist, 0.35);
+        let coc = smoothstep(0.16, 0.62, focus_dist) * tilt_strength;
+
+        if (coc > 0.002) {
+            let res_scale = max(0.75, (1.0 / max(px.y, 1e-5)) / 1080.0);
+            let max_radius = 6.5 * res_scale * coc;
+
+            var acc = base;
+            var wsum = 1.0;
+            let rot = film_grain(in.uv, 0.0) * 6.2831853;
+            let golden = 2.39996323;
+            for (var i: i32 = 1; i <= 8; i = i + 1) {
+                let fi = f32(i);
+                let r = sqrt(fi / 8.0) * max_radius;
+                let ang = fi * golden + rot;
+                let off = vec2<f32>(cos(ang), sin(ang)) * r * px;
+                acc = acc + textureSampleLevel(hdr_tex, linear_sampler, clamp(in.uv + off, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+                wsum = wsum + 1.0;
+            }
+            base = acc / wsum;
+        }
+    }
 
     // Wide dual-ring selective bloom (only HDR glowing ribbons/beacons > 0.92 bloom)
     var bloom = bloom_sample(in.uv) * 0.22;

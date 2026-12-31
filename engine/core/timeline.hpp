@@ -42,6 +42,23 @@ struct MapRoute {
     bool dashed = false;
     bool casing = true;
     float pulseSpeed = 0.35f;
+    bool showHeadMarker = false;
+    std::string headLabel;
+};
+
+struct TimelineCard {
+    double startSec = 0.0;
+    double endSec = 0.0;
+    std::string title;
+    std::string subtitle;
+    std::string badge;
+    std::string body;
+    std::string footer;
+};
+
+struct TimelinePausePoint {
+    double timeSec = 0.0;
+    std::string prompt;
 };
 
 struct MapLabel {
@@ -94,12 +111,17 @@ struct Timeline {
     std::vector<YearKeyframe> yearTrack;
     std::vector<MapRoute> routes;
     std::vector<MapLabel> labels;
+    std::vector<TimelineCard> cards;
+    std::vector<TimelinePausePoint> pausePoints;
     CrossSectionDef crossSection;
 
     bool loadFromJsonFile(const std::string& path);
     CameraState evaluateCamera(double timeSec) const;
     int32_t evaluateHistoricalYear(double timeSec) const;
     const TimelineBeat* activeBeat(double timeSec) const;
+    const TimelineCard* activeCard(double timeSec) const;
+
+    static GeoPoint samplePolyline(const std::vector<GeoPoint>& points, double u);
 };
 
 } // namespace increation

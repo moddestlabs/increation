@@ -29,7 +29,9 @@ public:
                 WGPUTextureView finalColorTarget,
                 WGPUTextureView finalMsaaView,
                 double timeSec,
-                float bloomStrength = 0.65f);
+                float bloomStrength = 0.65f,
+                float tiltShiftStrength = 0.0f,
+                float globeBlend = 0.0f);
 
     bool isReady() const { return ready_; }
 

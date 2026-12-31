@@ -52,7 +52,7 @@ bool PostFxPass::initialize(WgpuContext& gpu, const std::string& shaderDir) {
 
     WGPUBufferDescriptor ubd{};
     ubd.usage = WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst;
-    ubd.size = sizeof(float) * 4u;
+    ubd.size = sizeof(float) * 8u;
     uniformBuf_ = wgpuDeviceCreateBuffer(gpu.device(), &ubd);
 
     WGPUSamplerDescriptor sd{};
@@ -148,7 +148,7 @@ bool PostFxPass::ensureTargets(WgpuContext& gpu) {
     }
 
     WGPUBindGroupEntry bgEntries[3]{};
-    bgEntries[0].binding = 0; bgEntries[0].buffer = uniformBuf_; bgEntries[0].size = sizeof(float) * 4u;
+    bgEntries[0].binding = 0; bgEntries[0].buffer = uniformBuf_; bgEntries[0].size = sizeof(float) * 8u;
     bgEntries[1].binding = 1; bgEntries[1].textureView = hdrResolveView_;
     bgEntries[2].binding = 2; bgEntries[2].sampler = sampler_;
 
@@ -173,14 +173,20 @@ void PostFxPass::render(WgpuContext& gpu,
                         WGPUTextureView finalColorTarget,
                         WGPUTextureView finalMsaaView,
                         double timeSec,
-                        float bloomStrength) {
+                        float bloomStrength,
+                        float tiltShiftStrength,
+                        float globeBlend) {
     if (!ready_ || !ensureTargets(gpu)) return;
 
-    const float ubo[4] = {
+    const float ubo[8] = {
         1.0f / static_cast<float>(targetW_),
         1.0f / static_cast<float>(targetH_),
         static_cast<float>(timeSec),
-        bloomStrength
+        bloomStrength,
+        tiltShiftStrength,
+        0.52f,
+        globeBlend,
+        0.0f
     };
     wgpuQueueWriteBuffer(gpu.queue(), uniformBuf_, 0, ubo, sizeof(ubo));
 

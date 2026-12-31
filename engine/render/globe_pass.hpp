@@ -2,6 +2,7 @@
 
 #include "core/timeline.hpp"
 #include "core/wgpu_context.hpp"
+#include "increation/chrono_timeline.hpp"
 
 #include <string>
 
@@ -18,9 +19,13 @@ public:
     bool initialize(WgpuContext& gpu,
                     const std::string& shaderDir,
                     const std::string& assetDir,
-                    WGPUTextureFormat targetFormat);
+                    WGPUTextureFormat targetFormat,
+                    const std::string& demPath = "");
 
     void shutdown();
+
+    void setGenesisState(const GenesisRenderState& state) noexcept { genesis_ = state; }
+    const GenesisRenderState& genesisState() const noexcept { return genesis_; }
 
     void render(WgpuContext& gpu,
                 WGPUCommandEncoder encoder,
@@ -42,6 +47,7 @@ public:
 
 private:
     bool ready_ = false;
+    GenesisRenderState genesis_{};
     WGPUBuffer uniformBuf_ = nullptr;
     WGPUTexture earthTex_ = nullptr;
     WGPUTextureView earthView_ = nullptr;

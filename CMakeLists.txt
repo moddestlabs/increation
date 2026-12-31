@@ -26,6 +26,7 @@ endif()
 add_library(increation_core STATIC
     src/geo_projection.cpp
     src/earth_atlas.cpp
+    src/chrono_timeline.cpp
     src/history_chronicle.cpp
 )
 
@@ -81,12 +82,25 @@ if(INCREATION_BUILD_APP)
     FetchContent_MakeAvailable(harfbuzz)
 
     # -----------------------------------------------------------------------
+    # 2b. Decoupled Eatscript VM (from sibling ../eatscript repo)
+    # -----------------------------------------------------------------------
+    set(EATSCRIPT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../eatscript" CACHE PATH "Path to decoupled Eatscript repository")
+    set(EATSCRIPT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    if(EXISTS "${EATSCRIPT_DIR}/CMakeLists.txt")
+        add_subdirectory("${EATSCRIPT_DIR}" "${CMAKE_BINARY_DIR}/_deps/eatscript" EXCLUDE_FROM_ALL)
+    else()
+        message(FATAL_ERROR "Eatscript repository not found at EATSCRIPT_DIR='${EATSCRIPT_DIR}'. Set -DEATSCRIPT_DIR=<path>.")
+    endif()
+
+    # -----------------------------------------------------------------------
     # 3. True-Scale WebGPU Cartographic & Video Engine Library
     # -----------------------------------------------------------------------
     set(INCREATION_ENGINE_SOURCES
         engine/core/wgpu_context.cpp
         engine/core/timeline.cpp
         engine/core/map_controller.cpp
+        engine/script/script_engine.cpp
+        src/chronicle_bridge.cpp
         engine/render/terrain_pass.cpp
         engine/render/tile_fetcher.cpp
         engine/render/tile_terrain_pass.cpp
@@ -120,6 +134,7 @@ if(INCREATION_BUILD_APP)
         target_compile_options(increation_engine PUBLIC --use-port=emdawnwebgpu)
         target_link_libraries(increation_engine PUBLIC
             increation_core
+            eatscript::eatscript
             freetype
             harfbuzz
         )
@@ -131,6 +146,7 @@ if(INCREATION_BUILD_APP)
         )
         target_link_libraries(increation_engine PUBLIC
             increation_core
+            eatscript::eatscript
             glfw
             freetype
             harfbuzz
@@ -148,7 +164,6 @@ if(INCREATION_BUILD_APP)
     # 4. Increation Native Desktop / WebAssembly & WebGPU Executable
     # -----------------------------------------------------------------------
     add_executable(increation
-        src/chronicle_bridge.cpp
         src/main.cpp
     )
 
@@ -168,7 +183,10 @@ if(INCREATION_BUILD_APP)
             list(APPEND INCREATION_PRELOAD_FLAGS "--preload-file \"${_f}@/styles/map-explainer/shaders/${_name}\"")
         endforeach()
 
-        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/styles/map-explainer/assets/earth_s2_2016.jpg")
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/styles/map-explainer/assets/earth_s2_2016_web.jpg")
+            list(APPEND INCREATION_PRELOAD_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/styles/map-explainer/assets/earth_s2_2016_web.jpg")
+            list(APPEND INCREATION_PRELOAD_FLAGS "--preload-file \"${CMAKE_CURRENT_SOURCE_DIR}/styles/map-explainer/assets/earth_s2_2016_web.jpg@/styles/map-explainer/assets/earth_s2_2016.jpg\"")
+        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/styles/map-explainer/assets/earth_s2_2016.jpg")
             list(APPEND INCREATION_PRELOAD_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/styles/map-explainer/assets/earth_s2_2016.jpg")
             list(APPEND INCREATION_PRELOAD_FLAGS "--preload-file \"${CMAKE_CURRENT_SOURCE_DIR}/styles/map-explainer/assets/earth_s2_2016.jpg@/styles/map-explainer/assets/earth_s2_2016.jpg\"")
         endif()
@@ -184,6 +202,18 @@ if(INCREATION_BUILD_APP)
             list(APPEND INCREATION_PRELOAD_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/data/biblical_world_chronicle.json")
             list(APPEND INCREATION_PRELOAD_FLAGS "--preload-file \"${CMAKE_CURRENT_SOURCE_DIR}/data/biblical_world_chronicle.json@/data/biblical_world_chronicle.json\"")
         endif()
+
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/data/earth_global.clim")
+            list(APPEND INCREATION_PRELOAD_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/data/earth_global.clim")
+            list(APPEND INCREATION_PRELOAD_FLAGS "--preload-file \"${CMAKE_CURRENT_SOURCE_DIR}/data/earth_global.clim@/data/earth_global.clim\"")
+        endif()
+
+        file(GLOB _story_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/stories/*.eats")
+        foreach(_f IN LISTS _story_files)
+            get_filename_component(_name "${_f}" NAME)
+            list(APPEND INCREATION_PRELOAD_DEPS "${_f}")
+            list(APPEND INCREATION_PRELOAD_FLAGS "--preload-file \"${_f}@/stories/${_name}\"")
+        endforeach()
 
         string(JOIN "\n" INCREATION_PRELOAD_RSP_CONTENT ${INCREATION_PRELOAD_FLAGS})
         set(INCREATION_PRELOAD_RSP_FILE "${CMAKE_BINARY_DIR}/preload_assets.rsp")

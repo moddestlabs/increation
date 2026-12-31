@@ -42,10 +42,15 @@ struct InteractiveHudState {
     std::string eraTitle;
     std::string telemetryText;
     std::string toastText;
+    std::string storyPromptText;
 
     int32_t currentYear = -960;
     int32_t timelineMinYear = -3000;
     int32_t timelineMaxYear = 100;
+    float timelineFraction = -1.0f; // Normalized [0..1] scrubber position (supports primordial + calendar)
+    float horizonFraction = -1.0f;  // Optional [0..1] marker for Unknown -> Calendar horizon (~3000 BCE)
+    float anchorFraction = -1.0f;   // Optional [0..1] marker for 853 BCE Battle of Qarqar anchor
+    bool isPrimordial = false;
     int eraZoomIndex = 0;
     std::vector<std::string> eraTabLabels;
 

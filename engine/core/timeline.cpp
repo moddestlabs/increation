@@ -127,6 +127,8 @@ bool Timeline::loadFromJsonFile(const std::string& path) {
     yearTrack.clear();
     routes.clear();
     labels.clear();
+    cards.clear();
+    pausePoints.clear();
     crossSection = {};
 
     CameraState lastCam{};
@@ -311,6 +313,46 @@ const TimelineBeat* Timeline::activeBeat(double timeSec) const {
         }
     }
     return nullptr;
+}
+
+const TimelineCard* Timeline::activeCard(double timeSec) const {
+    const TimelineCard* active = nullptr;
+    for (const auto& c : cards) {
+        if (timeSec >= c.startSec && timeSec <= c.endSec) {
+            active = &c;
+        }
+    }
+    return active;
+}
+
+GeoPoint Timeline::samplePolyline(const std::vector<GeoPoint>& points, double u) {
+    if (points.empty()) return GeoPoint{};
+    if (points.size() == 1 || u <= 0.0) return points.front();
+    if (u >= 1.0) return points.back();
+
+    std::vector<double> cumDist(points.size(), 0.0);
+    double total = 0.0;
+    for (size_t i = 1; i < points.size(); ++i) {
+        const double dLat = points[i].lat - points[i - 1].lat;
+        const double midLatRad = 0.5 * (points[i].lat + points[i - 1].lat) * (3.14159265358979323846 / 180.0);
+        const double dLon = (points[i].lon - points[i - 1].lon) * std::cos(midLatRad);
+        total += std::hypot(dLat, dLon);
+        cumDist[i] = total;
+    }
+    if (total <= 1e-12) return points.front();
+
+    const double target = std::clamp(u, 0.0, 1.0) * total;
+    size_t idx = 0;
+    while (idx + 1 < points.size() && cumDist[idx + 1] < target) {
+        ++idx;
+    }
+    if (idx + 1 >= points.size()) return points.back();
+    const double segLen = cumDist[idx + 1] - cumDist[idx];
+    const double frac = (segLen > 1e-12) ? std::clamp((target - cumDist[idx]) / segLen, 0.0, 1.0) : 0.0;
+    return {
+        points[idx].lat + (points[idx + 1].lat - points[idx].lat) * frac,
+        points[idx].lon + (points[idx + 1].lon - points[idx].lon) * frac
+    };
 }
 
 } // namespace increation

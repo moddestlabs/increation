@@ -1,0 +1,85 @@
+# Increation Eatscript Story: Israel's 40 Years in the Wilderness (1446-1406 BCE)
+#
+# Launch interactive guided tour (Space: Pause/Next Stop, F5: Hot-Reload):
+#   increation --script stories/exodus_wilderness.eats
+#
+# Launch continuous preview or 4K/60fps video export:
+#   increation --script stories/exodus_wilderness.eats --preview
+#   increation --script stories/exodus_wilderness.eats --export-video out/exodus
+
+chronicle.load("data/biblical_world_chronicle.json")
+story.title("Israel's Journey in the Wilderness (1446-1406 BCE)")
+story.show_year_badge(True)
+
+# 1. Opening orbit over Egypt, the Sinai Peninsula, and Canaan, descending into Goshen
+story.set_year(-1446)
+story.fly_to(lat=29.8, lon=33.5, alt_m=2400000, pitch=74, yaw=0, duration=0.0)
+story.subtitle("From Goshen to the Jordan: forty years across the wilderness of Sinai.", chapter="The Exodus", duration=3.4)
+story.fly_to(lat=30.79, lon=31.83, alt_m=220000, pitch=52, yaw=-6, duration=3.8)
+
+# 2. Encampments along the Exodus & Wilderness Wandering
+#    Each entry: [name, lat, lon, year, scripture_ref, note, leg_sec, color_hex]
+stops = [
+    ["Rameses",        30.79, 31.83, -1446, "Exodus 12:37",    "Israel departs the land of Goshen in the eastern Nile Delta, beginning the Exodus.", 0.0, "#FFA63D"],
+    ["Succoth",        30.55, 32.10, -1446, "Exodus 13:20-22", "First encampment on the edge of the wilderness, guided by the pillar of cloud and fire.", 3.2, "#FFA63D"],
+    ["Pi-hahiroth",    29.96, 32.55, -1446, "Exodus 14:21-29", "Pinned between Pharaoh's chariots and the sea, Israel crosses on dry ground.", 3.6, "#FFB84D"],
+    ["Marah & Elim",   29.32, 32.98, -1446, "Exodus 15:23-27", "Bitter waters are made sweet at Marah before camping by twelve springs and seventy palms at Elim.", 3.6, "#FFA63D"],
+    ["Mount Sinai",    28.54, 33.97, -1446, "Exodus 19-20",    "At Horeb Israel receives the Ten Commandments, the Covenant, and the pattern of the Tabernacle.", 4.4, "#FFC36B"],
+    ["Kadesh-Barnea",  30.65, 34.42, -1445, "Numbers 13-14",   "Twelve spies scout Canaan. Following unbelief, Israel turns back for 38 years in the wilderness.", 4.8, "#E88B3A"],
+    ["Ezion-geber",    29.55, 34.95, -1407, "Numbers 33:35",   "Near the Gulf of Aqaba, Israel circles south around the highlands of Edom.", 5.5, "#E07A38"],
+    ["Plains of Moab", 31.85, 35.63, -1406, "Deuteronomy 34",  "Encamped opposite Jericho, Moses views the Promised Land from the ridge of Mount Nebo.", 5.0, "#FFA63D"],
+]
+
+i = 0
+while i < len(stops):
+    stop  = stops[i]
+    name  = stop[0]
+    lat   = stop[1]
+    lon   = stop[2]
+    yr    = stop[3]
+    ref   = stop[4]
+    note  = stop[5]
+    leg_s = stop[6]
+    col   = stop[7]
+
+    if i > 0:
+        prev = stops[i - 1]
+        # Roll the historical year smoothly across multi-year legs
+        story.set_year(yr, duration=leg_s)
+        story.travel(
+            [[prev[1], prev[2]], [lat, lon]],
+            duration=leg_s,
+            follow_camera=True,
+            alt_m=175000,
+            pitch=48,
+            color=col,
+            width_km=0.75,
+            head_label="Israel",
+            show_head=True,
+        )
+
+    story.pin(name, lat, lon, subtext=ref)
+    story.card(
+        title=name,
+        subtitle=ref,
+        body=note,
+        badge=str(abs(yr)) + " BCE",
+        footer="Space: Next Encampment",
+        duration=4.8,
+    )
+    story.subtitle(name + " (" + ref + "): " + note, chapter=name, duration=4.4)
+
+    if name == "Mount Sinai":
+        story.orbit(lat=lat, lon=lon, alt_m=52000, yaw_delta=42, pitch=44, duration=4.6)
+    elif name == "Plains of Moab":
+        story.orbit(lat=lat, lon=lon, alt_m=68000, yaw_delta=-35, pitch=42, duration=4.6)
+    else:
+        story.wait(1.6)
+
+    story.pause("Press Space to continue from " + name)
+    i = i + 1
+
+# 3. Closing pull-back showing the entire 40-year Exodus arc across Sinai & Canaan
+story.fly_to(lat=30.2, lon=33.9, alt_m=920000, pitch=58, yaw=0, duration=4.0)
+story.subtitle("Forty years from Goshen to the Jordan - the stage is set for Joshua's crossing.", chapter="Epilogue", duration=4.0)
+story.wait(3.0)

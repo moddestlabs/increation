@@ -2,6 +2,7 @@
 
 #include "core/timeline.hpp"
 #include "core/wgpu_context.hpp"
+#include "increation/chrono_timeline.hpp"
 #include "render/terrain_pass.hpp"
 #include "render/tile_fetcher.hpp"
 
@@ -16,15 +17,26 @@ namespace increation {
 
 /**
  * Worldwide streaming Web Mercator slippy-tile 3D relief renderer.
- * - Streams AWS Terrarium DEM + EOX Sentinel-2 2016 tiles on demand via TileFetcher
- *   with persistent local disk caching (data/tile_cache/).
- * - Preloads z=2 (16 tiles covering the whole Earth) and seamlessly falls back to
- *   parent-tile UV sub-quadrants while higher-LOD tiles stream in (zero holes, zero seams).
- * - Uses camera-centered local km coordinates with 360-degree east-west wrapping
- *   (zero black edges, zero float32 jitter at any zoom level anywhere on Earth).
+ * - Streams AWS Terrarium DEM tiles on demand via TileFetcher with persistent
+ *   local disk caching (data/tile_cache/).
+ * - Shades land procedurally from elevation, slope, global climate (.clim),
+ *   and world-locked fractal micro-detail (zero modern satellite artifacts).
+ * - Supports dynamic epoch uniforms (sea level, moisture bias, flora factor,
+ *   temperature bias) for historical, paleo-climate, Flood, and Creation eras.
  */
 class TileTerrainPass {
 public:
+    struct EpochParams {
+        float seaLevelM = 0.0f;       // Global sea level offset in meters (0 = modern, -120 = Ice Age, >0 = Flood/Creation)
+        float moistureBias = 0.0f;    // Global moisture shift (-0.5 .. +0.6)
+        float floraFactor = 1.0f;     // Vegetation coverage multiplier (0 = barren Day 3 pre-flora, 1 = full biome)
+        float tempBias = 0.0f;        // Global temperature shift (-0.3 .. +0.3)
+        float lightFactor = 1.0f;     // Day 1 void -> light (0..1)
+        float skyClear = 1.0f;        // Day 2 primordial vapor veil -> clear expanse (0..1)
+        float landEmergence = 1.0f;   // Day 3 dry land rising from the deep (0..1)
+        float celestialFactor = 1.0f; // Day 4 directional sunlight & clarity (0..1)
+    };
+
     TileTerrainPass() = default;
     ~TileTerrainPass();
 
@@ -37,7 +49,13 @@ public:
                     WGPUTextureFormat targetFormat,
                     float verticalExaggeration = 3.0f,
                     float sunElevationDeg = 22.0f,
-                    float sunAzimuthDeg = 245.0f);
+                    float sunAzimuthDeg = 245.0f,
+                    const std::string& climatePath = "");
+
+    void setEpochParams(const EpochParams& params) noexcept { epochParams_ = params; }
+    const EpochParams& epochParams() const noexcept { return epochParams_; }
+    void setGenesisState(const GenesisRenderState& state) noexcept;
+    void setHistoricalYear(int32_t year) noexcept;
 
     void shutdown();
 
@@ -76,15 +94,15 @@ private:
         TileKey key{};
         uint64_t lastUsedFrame = 0;
         std::vector<float> cpuHeightsM;
+        std::vector<uint8_t> cpuWaterMask;
         WGPUBuffer heightBuf = nullptr;
-        WGPUTexture albedoTex = nullptr;
-        WGPUTextureView albedoView = nullptr;
         WGPUTexture waterTex = nullptr;
         WGPUTextureView waterView = nullptr;
         WGPUBindGroup bindGroup = nullptr;
     };
 
     bool ensureDepthTarget(WgpuContext& gpu);
+    bool buildClimateTexture(WgpuContext& gpu, const std::string& climatePath);
     bool buildPipeline(WgpuContext& gpu, const std::string& wgslPath, WGPUTextureFormat targetFormat);
     bool buildGridMesh(WgpuContext& gpu, uint32_t segs);
     void uploadCompletedTiles(WgpuContext& gpu);
@@ -105,6 +123,7 @@ private:
     float verticalExaggeration_ = 3.0f;
     float sunElevationDeg_ = 22.0f;
     float sunAzimuthDeg_ = 245.0f;
+    EpochParams epochParams_{};
     bool ready_ = false;
 
     WGPUBuffer slotUniformBuf_ = nullptr;
@@ -112,6 +131,9 @@ private:
     WGPUBuffer indexBuf_ = nullptr;
     uint32_t indexCount_ = 0;
     WGPUSampler sampler_ = nullptr;
+    WGPUSampler climateSampler_ = nullptr;
+    WGPUTexture climateTex_ = nullptr;
+    WGPUTextureView climateView_ = nullptr;
 
     WGPUTexture depthTex_ = nullptr;
     WGPUTextureView depthView_ = nullptr;

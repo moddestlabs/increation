@@ -408,6 +408,57 @@ void OverlayPass::render(WgpuContext& gpu,
                          sx, sy, 0.965f, 0.933f, 0.878f, alpha * 0.92f, 0.06f, true);
             }
         }
+
+        // 1b. Animated Route Head Beacons (leading tip of active story.travel() journeys)
+        for (const auto& rt : timeline.routes) {
+            if (!rt.showHeadMarker || rt.points.size() < 2) continue;
+            if (timeSec < rt.revealStartSec || timeSec > rt.revealEndSec + 0.65) continue;
+
+            const double span = std::max(0.001, rt.revealEndSec - rt.revealStartSec);
+            const double u = std::clamp((timeSec - rt.revealStartSec) / span, 0.0, 1.0);
+            const float fadeIn = smoothstepf(0.0f, 0.25f, static_cast<float>(timeSec - rt.revealStartSec));
+            const float fadeOut = (timeSec <= rt.revealEndSec)
+                                      ? 1.0f
+                                      : (1.0f - smoothstepf(0.0f, 0.65f, static_cast<float>(timeSec - rt.revealEndSec)));
+            const float alpha = fadeIn * fadeOut;
+            if (alpha <= 0.01f) continue;
+
+            const GeoPoint head = Timeline::samplePolyline(rt.points, u);
+            float sx = 0.0f, sy = 0.0f;
+            bool projected = false;
+            if (useGlobeProj) {
+                projected = GlobePass::projectLatLonToScreen(head.lat, head.lon, camera, gpu.width(), gpu.height(), sx, sy);
+            } else if (tileTerrain && tileTerrain->isReady()) {
+                const float elevM = tileTerrain->sampleElevationM(head.lat, head.lon) + 180.0f;
+                projected = tileTerrain->projectLatLonToScreen(head.lat, head.lon, elevM, camera, gpu.width(), gpu.height(), sx, sy);
+            } else if (terrain && terrain->isReady()) {
+                const float elevM = terrain->sampleElevationM(head.lat, head.lon) + 180.0f;
+                projected = terrain->projectLatLonToScreen(head.lat, head.lon, elevM, camera, gpu.width(), gpu.height(), sx, sy);
+            }
+            if (!projected) continue;
+
+            const float rCore = 6.5f * uiScale;
+            pushQuad(sx - rCore, sy - rCore, sx + rCore, sy + rCore,
+                     0, 0, 1, 1, rt.coreColor[0], rt.coreColor[1], rt.coreColor[2], alpha, 2.0f);
+
+            const float pulseT = std::fmod(static_cast<float>(timeSec) * 1.15f, 1.0f);
+            const float rRing = (8.0f + pulseT * 28.0f) * uiScale;
+            const float ringA = alpha * (1.0f - pulseT) * 0.90f;
+            pushQuad(sx - rRing, sy - rRing, sx + rRing, sy + rRing,
+                     0, 0, 1, 1, rt.color[0], rt.color[1], rt.color[2], ringA, 3.0f);
+
+            if (!rt.headLabel.empty()) {
+                const float lx = sx + 14.0f * uiScale;
+                const float ly = sy - 10.0f * uiScale;
+                const float pillW = std::max(72.0f, static_cast<float>(rt.headLabel.size()) * 11.5f + 22.0f) * uiScale;
+                const float pillH = 26.0f * uiScale;
+                pushSolidRect(lx, ly - 17.0f * uiScale, pillW, pillH, 0.055f, 0.085f, 0.115f, 0.84f * alpha);
+                pushSolidRect(lx, ly - 17.0f * uiScale, 3.0f * uiScale, pillH, rt.color[0], rt.color[1], rt.color[2], 0.95f * alpha);
+                pushText(textEngine, primaryFont_, 15.0f * uiScale, rt.headLabel,
+                         lx + 10.0f * uiScale, ly + 1.0f * uiScale,
+                         0.98f, 0.95f, 0.88f, alpha, 0.04f, false);
+            }
+        }
     }
 
     // 2. Bottom-left Subtitle Legend Shelf (STYLE.md §4: soft dark gradient floor + amber vertical rule)
@@ -468,20 +519,101 @@ void OverlayPass::render(WgpuContext& gpu,
             const int32_t y = timeline.evaluateHistoricalYear(timeSec);
             yText = (y < 0) ? (std::to_string(-y) + " BCE") : (std::to_string(std::max(1, y)) + " CE");
         }
-        const float badgeW = 210.0f * uiScale;
+        const float badgeW = 290.0f * uiScale;
         const float badgeH = (eText.empty() ? 52.0f : 72.0f) * uiScale;
         const float badgeX = W - badgeW - 32.0f * uiScale;
         const float badgeY = 26.0f * uiScale;
-        pushSolidRect(badgeX, badgeY, badgeW, badgeH, 0.055f, 0.085f, 0.115f, 0.76f);
-        pushSolidRect(badgeX, badgeY, 4.0f * uiScale, badgeH, 1.0f, 0.651f, 0.239f, 0.95f);
-        pushText(textEngine, primaryFont_, 32.0f * uiScale, yText,
+        const bool isPrim = (hud && hud->isPrimordial);
+        pushSolidRect(badgeX, badgeY, badgeW, badgeH, 0.055f, 0.085f, 0.115f, 0.78f);
+        pushSolidRect(badgeX, badgeY, 4.0f * uiScale, badgeH,
+                      isPrim ? 0.36f : 1.0f,
+                      isPrim ? 0.78f : 0.651f,
+                      isPrim ? 0.88f : 0.239f,
+                      0.95f);
+        pushText(textEngine, primaryFont_, (yText.size() > 11 ? 26.0f : 32.0f) * uiScale, yText,
                  badgeX + 18.0f * uiScale, badgeY + 35.0f * uiScale,
-                 0.965f, 0.933f, 0.878f, 0.98f, 0.06f, false);
+                 0.965f, 0.933f, 0.878f, 0.98f, 0.05f, false);
         if (!eText.empty()) {
-            pushText(textEngine, primaryFont_, 15.0f * uiScale, eText,
+            pushText(textEngine, primaryFont_, 14.0f * uiScale, eText,
                      badgeX + 18.0f * uiScale, badgeY + 58.0f * uiScale,
-                     1.0f, 0.765f, 0.420f, 0.88f, 0.04f, false);
+                     isPrim ? 0.56f : 1.0f,
+                     isPrim ? 0.86f : 0.765f,
+                     isPrim ? 0.92f : 0.420f,
+                     0.90f, 0.03f, false);
         }
+    }
+
+    // 4b. Timed Story Chronicle Card (visible in both scripted preview/video export and interactive tours)
+    auto drawChronicleCard = [&](const std::string& title,
+                                 const std::string& subtitle,
+                                 const std::string& badge,
+                                 const std::string& body,
+                                 const std::string& footer,
+                                 bool showEscHint) {
+        const float cw = 360.0f * uiScale;
+        const float ch = 220.0f * uiScale;
+        const float cx = W - cw - 32.0f * uiScale;
+        const float cy = 116.0f * uiScale;
+
+        pushSolidRect(cx, cy, cw, ch, 0.055f, 0.085f, 0.115f, 0.88f);
+        pushSolidRect(cx, cy, 4.0f * uiScale, ch, 1.0f, 0.651f, 0.239f, 0.95f);
+
+        pushText(textEngine, primaryFont_, 24.0f * uiScale, title,
+                 cx + 18.0f * uiScale, cy + 32.0f * uiScale,
+                 0.965f, 0.933f, 0.878f, 0.98f, 0.04f, false);
+        if (!subtitle.empty()) {
+            pushText(textEngine, primaryFont_, 15.0f * uiScale, subtitle,
+                     cx + 18.0f * uiScale, cy + 54.0f * uiScale,
+                     0.737f, 0.859f, 0.902f, 0.90f, 0.02f, false);
+        }
+        if (!badge.empty()) {
+            pushText(textEngine, primaryFont_, 14.0f * uiScale, badge,
+                     cx + 18.0f * uiScale, cy + 78.0f * uiScale,
+                     1.0f, 0.765f, 0.420f, 0.95f, 0.04f, false);
+        }
+
+        const size_t charsPerLine = 44;
+        size_t pos = 0;
+        for (int line = 0; line < 4 && pos < body.size(); ++line) {
+            size_t len = std::min(charsPerLine, body.size() - pos);
+            if (pos + len < body.size()) {
+                size_t sp = body.rfind(' ', pos + len);
+                if (sp != std::string::npos && sp > pos + 10) len = sp - pos;
+            }
+            std::string seg = body.substr(pos, len);
+            pushText(textEngine, scriptFont_, 15.0f * uiScale, seg,
+                     cx + 18.0f * uiScale, cy + (108.0f + line * 22.0f) * uiScale,
+                     0.92f, 0.93f, 0.94f, 0.90f, 0.0f, false);
+            pos += len;
+            while (pos < body.size() && body[pos] == ' ') ++pos;
+        }
+
+        if (!footer.empty()) {
+            const std::string foot = showEscHint ? (footer + "  (Esc to close)") : footer;
+            pushText(textEngine, primaryFont_, 13.0f * uiScale, foot,
+                     cx + 18.0f * uiScale, cy + ch - 14.0f * uiScale,
+                     0.65f, 0.76f, 0.82f, 0.72f, 0.02f, false);
+        }
+    };
+
+    const bool hudCardOverride = (hud && hud->showInteractiveChrome && hud->card.visible);
+    if (!hudCardOverride) {
+        if (const TimelineCard* tc = timeline.activeCard(timeSec)) {
+            drawChronicleCard(tc->title, tc->subtitle, tc->badge, tc->body, tc->footer, false);
+        }
+    }
+
+    // 4c. Interactive Story Pause / Tour Prompt Pill
+    if (hud && !hud->storyPromptText.empty()) {
+        const float pw = std::min(W - 80.0f * uiScale, 680.0f * uiScale);
+        const float ph = 42.0f * uiScale;
+        const float px = (W - pw) * 0.5f;
+        const float py = (hud->showInteractiveChrome ? (H - 148.0f * uiScale) : (H - 72.0f * uiScale));
+        pushSolidRect(px, py, pw, ph, 0.06f, 0.095f, 0.13f, 0.92f);
+        pushSolidRect(px, py, pw, 2.5f * uiScale, 1.0f, 0.651f, 0.239f, 0.95f);
+        pushText(textEngine, primaryFont_, 16.0f * uiScale, hud->storyPromptText,
+                 W * 0.5f, py + 26.0f * uiScale,
+                 0.98f, 0.95f, 0.88f, 0.98f, 0.04f, true);
     }
 
     // 5. Interactive Map Explorer Chrome (Timeline Scrubber, Telemetry, Chronicle Card, Ctrl+K)
@@ -545,67 +677,50 @@ void OverlayPass::render(WgpuContext& gpu,
                 }
             }
 
-            // Track rail & active fill
+            // Track rail & active fill (supports hybrid Primordial + Calendar scrubber)
             const float span = std::max(1.0f, static_cast<float>(hud->timelineMaxYear - hud->timelineMinYear));
-            const float frac = std::clamp(static_cast<float>(hud->currentYear - hud->timelineMinYear) / span, 0.0f, 1.0f);
-            const float knobX = trackX0 + (trackX1 - trackX0) * frac;
+            const float frac = (hud->timelineFraction >= 0.0f)
+                                   ? std::clamp(hud->timelineFraction, 0.0f, 1.0f)
+                                   : std::clamp(static_cast<float>(hud->currentYear - hud->timelineMinYear) / span, 0.0f, 1.0f);
+            const float trackSpan = trackX1 - trackX0;
+            const float knobX = trackX0 + trackSpan * frac;
 
-            pushSolidRect(trackX0, trackY - 2.0f * uiScale, trackX1 - trackX0, 4.0f * uiScale,
+            pushSolidRect(trackX0, trackY - 2.0f * uiScale, trackSpan, 4.0f * uiScale,
                           0.32f, 0.42f, 0.48f, 0.70f);
+
+            // Tint undated/primordial span left of the Chronological Horizon (~3000 BCE)
+            if (hud->horizonFraction > 0.01f && hud->horizonFraction < 0.99f) {
+                const float hx = trackX0 + trackSpan * hud->horizonFraction;
+                pushSolidRect(trackX0, trackY - 2.5f * uiScale, hx - trackX0, 5.0f * uiScale,
+                              0.22f, 0.56f, 0.66f, 0.55f);
+                pushSolidRect(hx - 1.5f * uiScale, trackY - 7.0f * uiScale, 3.0f * uiScale, 14.0f * uiScale,
+                              0.45f, 0.82f, 0.90f, 0.92f);
+            }
+
+            // Gold chronological anchor tick at 853 BCE (Battle of Qarqar)
+            if (hud->anchorFraction > 0.01f && hud->anchorFraction < 0.99f) {
+                const float ax = trackX0 + trackSpan * hud->anchorFraction;
+                pushSolidRect(ax - 1.5f * uiScale, trackY - 8.0f * uiScale, 3.0f * uiScale, 16.0f * uiScale,
+                              1.0f, 0.82f, 0.36f, 0.95f);
+            }
+
             pushSolidRect(trackX0, trackY - 2.0f * uiScale, knobX - trackX0, 4.0f * uiScale,
-                          1.0f, 0.651f, 0.239f, 0.92f);
+                          hud->isPrimordial ? 0.36f : 1.0f,
+                          hud->isPrimordial ? 0.78f : 0.651f,
+                          hud->isPrimordial ? 0.88f : 0.239f,
+                          0.92f);
             // Scrubber thumb
             pushSolidRect(knobX - 6.0f * uiScale, trackY - 8.0f * uiScale, 12.0f * uiScale, 16.0f * uiScale,
-                          1.0f, 0.765f, 0.420f, 0.98f);
+                          hud->isPrimordial ? 0.56f : 1.0f,
+                          hud->isPrimordial ? 0.90f : 0.765f,
+                          hud->isPrimordial ? 0.96f : 0.420f,
+                          0.98f);
         }
 
         // 5d. Right-side Click-to-Inspect Chronicle Card
         if (hud->card.visible) {
-            const float cw = 360.0f * uiScale;
-            const float ch = 220.0f * uiScale;
-            const float cx = W - cw - 32.0f * uiScale;
-            const float cy = 116.0f * uiScale;
-
-            pushSolidRect(cx, cy, cw, ch, 0.055f, 0.085f, 0.115f, 0.88f);
-            pushSolidRect(cx, cy, 4.0f * uiScale, ch, 1.0f, 0.651f, 0.239f, 0.95f);
-
-            pushText(textEngine, primaryFont_, 24.0f * uiScale, hud->card.title,
-                     cx + 18.0f * uiScale, cy + 32.0f * uiScale,
-                     0.965f, 0.933f, 0.878f, 0.98f, 0.04f, false);
-            if (!hud->card.subtitle.empty()) {
-                pushText(textEngine, primaryFont_, 15.0f * uiScale, hud->card.subtitle,
-                         cx + 18.0f * uiScale, cy + 54.0f * uiScale,
-                         0.737f, 0.859f, 0.902f, 0.90f, 0.02f, false);
-            }
-            if (!hud->card.badge.empty()) {
-                pushText(textEngine, primaryFont_, 14.0f * uiScale, hud->card.badge,
-                         cx + 18.0f * uiScale, cy + 78.0f * uiScale,
-                         1.0f, 0.765f, 0.420f, 0.95f, 0.04f, false);
-            }
-
-            // Simple 3-line wrap for body text
-            const std::string& body = hud->card.body;
-            const size_t charsPerLine = 44;
-            size_t pos = 0;
-            for (int line = 0; line < 4 && pos < body.size(); ++line) {
-                size_t len = std::min(charsPerLine, body.size() - pos);
-                if (pos + len < body.size()) {
-                    size_t sp = body.rfind(' ', pos + len);
-                    if (sp != std::string::npos && sp > pos + 10) len = sp - pos;
-                }
-                std::string seg = body.substr(pos, len);
-                pushText(textEngine, scriptFont_, 15.0f * uiScale, seg,
-                         cx + 18.0f * uiScale, cy + (108.0f + line * 22.0f) * uiScale,
-                         0.92f, 0.93f, 0.94f, 0.90f, 0.0f, false);
-                pos += len;
-                while (pos < body.size() && body[pos] == ' ') ++pos;
-            }
-
-            if (!hud->card.footer.empty()) {
-                pushText(textEngine, primaryFont_, 13.0f * uiScale, hud->card.footer + "  (Esc to close)",
-                         cx + 18.0f * uiScale, cy + ch - 14.0f * uiScale,
-                         0.65f, 0.76f, 0.82f, 0.72f, 0.02f, false);
-            }
+            drawChronicleCard(hud->card.title, hud->card.subtitle, hud->card.badge,
+                              hud->card.body, hud->card.footer, true);
         }
 
         // 5e. Ctrl+K Command Palette Modal

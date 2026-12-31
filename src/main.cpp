@@ -13,6 +13,7 @@
 #include "render/ribbon_pass.hpp"
 #include "render/terrain_pass.hpp"
 #include "render/tile_terrain_pass.hpp"
+#include "script/script_engine.hpp"
 #include "text/text_engine.hpp"
 
 #ifdef __EMSCRIPTEN__
@@ -89,6 +90,7 @@ void printUsage() {
     std::cout << "Increation v2 — True-Scale Interactive Historical Map & 4K/60fps Video Engine\n"
               << "Usage:\n"
               << "  increation                                  # Interactive Biblical & Ancient World Explorer\n"
+              << "  increation --script <story.eats> [--preview | --export-video <dir>]\n"
               << "  increation --timeline <timeline.json> [--preview | --export-video <dir>]\n"
               << "             [--region <dir>] [--inset <dir>] [--chronicle <json>]\n"
               << "             [--width 1920] [--height 1080] [--fps 60] [--msaa 4]\n"
@@ -103,6 +105,16 @@ struct InteractiveAppState {
     increation::TileTerrainPass* tileTerrain = nullptr;
     increation::RibbonPass* ribbonPass = nullptr;
     increation::Timeline* liveTimeline = nullptr;
+    increation::ScriptEngine* scriptEngine = nullptr;
+    std::function<void()> onReloadScript;
+
+    // Interactive Eatscript Story / Guided Tour playback state
+    bool storyMode = false;
+    bool storyPlaying = false;
+    bool storyPausedAtStop = false;
+    double storyTimeSec = 0.0;
+    size_t nextPauseIdx = 0;
+    std::string storyPromptText;
 
     increation::ChronicleCardHud card{};
     bool paletteOpen = false;
@@ -136,6 +148,8 @@ struct InteractiveAppState {
     bool showEmpires = true;
     bool showRoutes = true;
     bool showHud = true;
+    bool showTiltShift = true;
+    bool genesisAutoPlay = false;
     bool routesDirty = true;
     bool yearDirty = true;
 
@@ -160,18 +174,29 @@ struct InteractiveAppState {
         if (hit.kind == increation::SearchHit::Kind::Era) {
             int idx = std::atoi(hit.id.c_str());
             bridge->setEraZoomIndex(idx, true);
+            if (idx == 0) {
+                controller->flyTo(12.0, 20.0, 11800000.0, 0.0, 0.0, 1.4);
+            }
+            genesisAutoPlay = false;
             yearDirty = true;
             routesDirty = true;
             showToast("Era focus: " + hit.title);
         } else {
-            if (hit.hasYear) {
+            genesisAutoPlay = false;
+            if (hit.hasOrderKey) {
+                if (bridge->setOrderKey(hit.targetOrderKey, false)) {
+                    yearDirty = true;
+                    routesDirty = true;
+                }
+            } else if (hit.hasYear) {
                 if (bridge->setYear(hit.targetYear, false)) {
                     yearDirty = true;
                     routesDirty = true;
                 }
             }
             if (hit.hasLocation) {
-                controller->flyTo(hit.lat, hit.lon, hit.targetAltM, 52.0, 0.0, 1.5);
+                const double pitch = (hit.targetAltM > 3000000.0) ? 0.0 : 52.0;
+                controller->flyTo(hit.lat, hit.lon, hit.targetAltM, pitch, 0.0, 1.5);
             }
             if (hit.kind == increation::SearchHit::Kind::City) {
                 bridge->buildCardForPoiId(hit.id, card);
@@ -196,6 +221,7 @@ int main(int argc, char** argv) {
     const fs::path repoRoot = findRepoRoot(exeDir);
 
     std::string timelinePath;
+    std::string scriptPath;
     std::string regionDir;
     std::string insetDir;
     std::string chroniclePath;
@@ -214,6 +240,8 @@ int main(int argc, char** argv) {
         std::string arg = argv[i];
         if ((arg == "--timeline" || arg == "-t") && i + 1 < argc) {
             timelinePath = argv[++i];
+        } else if ((arg == "--script" || arg == "-s") && i + 1 < argc) {
+            scriptPath = argv[++i];
         } else if (arg == "--region" && i + 1 < argc) {
             regionDir = argv[++i];
         } else if (arg == "--inset" && i + 1 < argc) {
@@ -251,14 +279,13 @@ int main(int argc, char** argv) {
     const bool scriptedMode = exportMode || previewScripted || !timelinePath.empty();
 
     increation::Timeline timeline;
-    if (scriptedMode) {
-        if (timelinePath.empty()) {
-            std::cerr << "[Increation] --export-video / --preview requires --timeline <path>\n";
-            return 1;
-        }
+    if (!timelinePath.empty()) {
         if (!timeline.loadFromJsonFile(timelinePath)) {
             return 1;
         }
+    } else if (scriptedMode && scriptPath.empty()) {
+        std::cerr << "[Increation] --export-video / --preview requires --timeline <path> or --script <path.eats>\n";
+        return 1;
     } else {
         timeline.slug = "biblical_world_interactive";
         timeline.title = "Increation — Biblical & Ancient World Atlas";
@@ -310,6 +337,28 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Optional Eatscript Story / Customization Engine
+    increation::ScriptEngine scriptEngine;
+    if (!scriptPath.empty()) {
+        increation::ScriptHostContext sctx{};
+        sctx.bridge = &bridge;
+        sctx.timeline = &timeline;
+        sctx.repoRoot = repoRoot.string();
+        scriptEngine.bind(sctx);
+        std::string serr;
+        if (!scriptEngine.runFile(scriptPath, &serr)) {
+            std::cerr << "[Increation] Failed to run Eatscript '" << scriptPath << "': " << serr << "\n";
+            return 1;
+        }
+        std::cout << "[Increation] Eatscript loaded: " << scriptEngine.loadedPath()
+                  << " (duration=" << timeline.totalDurationSec << "s, routes=" << timeline.routes.size()
+                  << ", labels=" << timeline.labels.size() << ", cards=" << timeline.cards.size()
+                  << ", pauses=" << timeline.pausePoints.size() << ")\n";
+        if (bridge.isLoaded() && !timeline.yearTrack.empty()) {
+            bridge.setYear(timeline.defaultYear, true);
+        }
+    }
+
     // Initialize WebGPU Context
     increation::WgpuContext gpu;
     increation::WgpuContextConfig cfg;
@@ -332,7 +381,8 @@ int main(int argc, char** argv) {
     const WGPUTextureFormat hdrFmt = postFx.hdrFormat();
 
     increation::GlobePass globePass;
-    globePass.initialize(gpu, shaderDir, assetDir, hdrFmt);
+    const std::string globalDemPath = (repoRoot / "data" / "earth_global.dem16").string();
+    globePass.initialize(gpu, shaderDir, assetDir, hdrFmt, globalDemPath);
 
     // Primary terrain: worldwide streaming slippy-tile quadtree (zero edges, zoom-anywhere z2..z11)
     // Falls back to legacy static regional bake only when --region is explicitly specified.
@@ -341,7 +391,8 @@ int main(int argc, char** argv) {
 
     increation::TileTerrainPass tileTerrain;
     const std::string tileCacheDir = (repoRoot / "data" / "tile_cache").string();
-    tileTerrain.initialize(gpu, tileCacheDir, shaderDir, hdrFmt, 3.0f, 22.0f, 245.0f);
+    const std::string globalClimatePath = (repoRoot / "data" / "earth_global.clim").string();
+    tileTerrain.initialize(gpu, tileCacheDir, shaderDir, hdrFmt, 3.0f, 22.0f, 245.0f, globalClimatePath);
 
     increation::TerrainPass baseTerrain;
     increation::TerrainPass insetTerrain;
@@ -373,32 +424,45 @@ int main(int argc, char** argv) {
     increation::OverlayPass overlayPass;
     overlayPass.initialize(gpu, textEngine, shaderDir, styleFontDir);
 
-    // Helper to sync Chronicle routes & labels into RibbonPass + Timeline
+    // Preserve static timeline labels/routes for scripted & Eatscript story merging
+    std::vector<increation::MapLabel> staticTimelineLabels = timeline.labels;
+    std::vector<increation::MapRoute> staticTimelineRoutes = timeline.routes;
+
+    // Helper to sync Chronicle routes, labels & Genesis/Tectonic state into GPU passes
     int32_t lastSyncedYear = std::numeric_limits<int32_t>::min();
     std::vector<increation::MapRoute> activeStreamingRoutes;
-    auto syncChronicleToGpu = [&](int32_t year, bool showEmpires, bool showRoutes, bool mergeWithTimeline) {
-        if (!bridge.isLoaded()) return;
-        bridge.setYear(year, false);
+    auto syncChronicleToGpu = [&](double orderKey, bool showEmpires, bool showRoutes, bool mergeWithTimeline) {
         std::vector<increation::MapRoute> chronRoutes;
         std::vector<increation::MapLabel> chronLabels;
-        bridge.buildRenderData(chronRoutes, chronLabels, showEmpires, showRoutes, -10.0);
+        if (bridge.isLoaded()) {
+            bridge.setOrderKey(orderKey, false);
+            bridge.buildRenderData(chronRoutes, chronLabels, showEmpires, showRoutes, -10.0);
+        }
+
+        const increation::ChronoPoint cp = bridge.isLoaded()
+            ? bridge.chronoPoint()
+            : increation::ChronoTimeline::evaluate(orderKey);
+
+        if (globePass.isReady()) {
+            globePass.setGenesisState(cp.renderState);
+        }
 
         if (mergeWithTimeline) {
-            for (const auto& r : timeline.routes) chronRoutes.push_back(r);
-            for (const auto& l : timeline.labels) chronLabels.push_back(l);
+            for (const auto& r : staticTimelineRoutes) chronRoutes.push_back(r);
+            for (const auto& l : staticTimelineLabels) chronLabels.push_back(l);
         }
         if (tileTerrain.isReady()) {
+            tileTerrain.setGenesisState(cp.renderState);
             activeStreamingRoutes = std::move(chronRoutes);
         } else if (ribbonPass.isReady() && baseTerrain.isReady()) {
             ribbonPass.setRoutes(gpu, baseTerrain, chronRoutes);
         }
+        timeline.routes = staticTimelineRoutes;
         timeline.labels = std::move(chronLabels);
-        lastSyncedYear = year;
+        lastSyncedYear = cp.calendarYear.value_or(increation::ChronoTimeline::kCalendarFloorYear);
     };
 
-    // Preserve static timeline labels/routes for scripted mode merging
-    const std::vector<increation::MapLabel> staticTimelineLabels = timeline.labels;
-    const std::vector<increation::MapRoute> staticTimelineRoutes = timeline.routes;
+    bool tiltShiftEnabled = true;
 
     auto renderFullFrame = [&](const increation::CameraState& cam,
                                double timeSec,
@@ -444,8 +508,12 @@ int main(int argc, char** argv) {
             globePass.render(gpu, encoder, hdrColor, hdrMsaa, cam, cam.lat, cam.lon, timeSec);
         }
 
-        // 5. HDR PostFX (bloom on glowing ribbons/beacons + warm documentary grade)
-        postFx.render(gpu, encoder, colorTarget, msaaView, timeSec, 0.62f);
+        // 5. HDR PostFX (bloom on glowing ribbons/beacons + tilt-shift focus + warm documentary grade)
+        const float tiltStrength = tiltShiftEnabled
+            ? std::clamp((static_cast<float>(cam.pitchDeg) - 10.0f) / 30.0f, 0.35f, 1.0f)
+            : 0.0f;
+        postFx.render(gpu, encoder, colorTarget, msaaView, timeSec, 0.62f,
+                      tiltStrength, static_cast<float>(cam.globeBlend));
 
         // 6. 2D HarfBuzz Typography, Pins, Year Badge & Interactive HUD
         if (overlayPass.isReady()) {
@@ -497,7 +565,7 @@ int main(int argc, char** argv) {
                 if (bridge.isLoaded() && year != lastSyncedYear) {
                     timeline.labels = staticTimelineLabels;
                     timeline.routes = staticTimelineRoutes;
-                    syncChronicleToGpu(year, true, true, true);
+                    syncChronicleToGpu(increation::ChronoTimeline::orderKeyFromYear(year), true, true, true);
                 }
                 return renderFullFrame(cam, timeSec, nullptr);
             },
@@ -560,6 +628,72 @@ int main(int argc, char** argv) {
     app.tileTerrain = &tileTerrain;
     app.ribbonPass = &ribbonPass;
     app.liveTimeline = &timeline;
+    app.scriptEngine = &scriptEngine;
+
+    // Bind live interactive callbacks to Eatscript host (and support F5 hot-reload)
+    auto bindLiveScriptHost = [&]() {
+        increation::ScriptHostContext sctx{};
+        sctx.bridge = &bridge;
+        sctx.controller = &controller;
+        sctx.timeline = &timeline;
+        sctx.liveCard = &app.card;
+        sctx.repoRoot = repoRoot.string();
+        sctx.onToast = [&](const std::string& msg, double sec) { app.showToast(msg, sec); };
+        sctx.onSetVisibility = [&](bool emp, bool rts) {
+            app.showEmpires = emp;
+            app.showRoutes = rts;
+            app.routesDirty = true;
+        };
+        sctx.onChronicleDirty = [&]() {
+            app.yearDirty = true;
+            app.routesDirty = true;
+        };
+        scriptEngine.bind(sctx);
+    };
+    bindLiveScriptHost();
+
+    if (scriptEngine.isLoaded() && scriptEngine.hasStoryTimeline()) {
+        app.storyMode = true;
+        app.storyPlaying = true;
+        app.storyPausedAtStop = false;
+        app.storyTimeSec = 0.0;
+        app.nextPauseIdx = 0;
+        app.storyPromptText.clear();
+        if (!timeline.cameraTrack.empty()) {
+            controller.setImmediate(timeline.evaluateCamera(0.0));
+        }
+        app.showToast("Story: " + timeline.title + "  (Space: Pause/Next, F5: Reload)", 4.0);
+    }
+
+    app.onReloadScript = [&]() {
+        if (!scriptEngine.isLoaded()) {
+            app.showToast("No Eatscript loaded (launch with --script <file.eats>)", 3.0);
+            return;
+        }
+        bindLiveScriptHost();
+        std::string err;
+        if (!scriptEngine.reload(&err)) {
+            app.showToast("Eatscript error: " + err, 5.0);
+            return;
+        }
+        staticTimelineLabels = timeline.labels;
+        staticTimelineRoutes = timeline.routes;
+        app.storyMode = scriptEngine.hasStoryTimeline();
+        app.storyPlaying = app.storyMode;
+        app.storyPausedAtStop = false;
+        app.storyTimeSec = 0.0;
+        app.nextPauseIdx = 0;
+        app.storyPromptText.clear();
+        if (app.storyMode && !timeline.cameraTrack.empty()) {
+            controller.setImmediate(timeline.evaluateCamera(0.0));
+        }
+        if (bridge.isLoaded() && !timeline.yearTrack.empty()) {
+            bridge.setYear(timeline.defaultYear, true);
+        }
+        app.yearDirty = true;
+        app.routesDirty = true;
+        app.showToast("Reloaded Eatscript: " + fs::path(scriptEngine.loadedPath()).filename().string(), 2.8);
+    };
 
     GLFWwindow* win = gpu.window();
     glfwSetWindowUserPointer(win, &app);
@@ -579,13 +713,17 @@ int main(int argc, char** argv) {
         if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
             if (s->showHud && increation::ChronicleBridge::isPointInTimelineBar(static_cast<float>(mx), static_cast<float>(my), vpW, vpH)) {
                 const int tab = increation::ChronicleBridge::hitTestEraTab(static_cast<float>(mx), static_cast<float>(my), vpW, vpH);
+                s->genesisAutoPlay = false;
                 if (tab >= 0) {
                     s->bridge->setEraZoomIndex(tab, true);
+                    if (tab == 0 && s->controller->camera().altitudeM < 5000000.0) {
+                        s->controller->flyTo(12.0, 20.0, 11800000.0, 0.0, 0.0, 1.3);
+                    }
                     s->yearDirty = true;
                     s->routesDirty = true;
                 } else {
                     s->draggingTimeline = true;
-                    if (s->bridge->setYear(s->bridge->yearFromTimelineX(static_cast<float>(mx), vpW, vpH))) {
+                    if (s->bridge->setOrderKey(s->bridge->orderKeyFromTimelineX(static_cast<float>(mx), vpW, vpH))) {
                         s->yearDirty = true;
                         s->routesDirty = true;
                     }
@@ -630,9 +768,10 @@ int main(int argc, char** argv) {
         if (s->paletteOpen) return;
 
         if (s->draggingTimeline) {
-            if (s->bridge->setYear(s->bridge->yearFromTimelineX(static_cast<float>(x),
-                                                                static_cast<float>(s->gpu->width()),
-                                                                static_cast<float>(s->gpu->height())))) {
+            s->genesisAutoPlay = false;
+            if (s->bridge->setOrderKey(s->bridge->orderKeyFromTimelineX(static_cast<float>(x),
+                                                                        static_cast<float>(s->gpu->width()),
+                                                                        static_cast<float>(s->gpu->height())))) {
                 s->yearDirty = true;
                 s->routesDirty = true;
             }
@@ -698,13 +837,18 @@ int main(int argc, char** argv) {
                         static_cast<float>(x), static_cast<float>(y),
                         static_cast<float>(vpW), static_cast<float>(vpH));
                     if (tab >= 0) {
+                        s->genesisAutoPlay = false;
                         s->bridge->setEraZoomIndex(tab, true);
+                        if (tab == 0 && s->controller->camera().altitudeM < 5000000.0) {
+                            s->controller->flyTo(12.0, 20.0, 11800000.0, 0.0, 0.0, 1.3);
+                        }
                         s->yearDirty = true;
                         s->routesDirty = true;
                         s->touchDraggingTimeline = true;
                     } else {
+                        s->genesisAutoPlay = false;
                         s->touchDraggingTimeline = true;
-                        if (s->bridge->setYear(s->bridge->yearFromTimelineX(
+                        if (s->bridge->setOrderKey(s->bridge->orderKeyFromTimelineX(
                                 static_cast<float>(x), static_cast<float>(vpW), static_cast<float>(vpH)))) {
                             s->yearDirty = true;
                             s->routesDirty = true;
@@ -732,7 +876,7 @@ int main(int argc, char** argv) {
                 double x = 0.0, y = 0.0;
                 getTouchPt(activeIdx[0], x, y);
                 if (s->touchDraggingTimeline) {
-                    if (s->bridge->setYear(s->bridge->yearFromTimelineX(
+                    if (s->bridge->setOrderKey(s->bridge->orderKeyFromTimelineX(
                             static_cast<float>(x), static_cast<float>(vpW), static_cast<float>(vpH)))) {
                         s->yearDirty = true;
                         s->routesDirty = true;
@@ -881,6 +1025,20 @@ int main(int argc, char** argv) {
         } else if (key == GLFW_KEY_0 && action == GLFW_PRESS) {
             if (s->bridge->setYear(-960)) { s->yearDirty = true; s->routesDirty = true; }
             s->showToast("Jumped to 960 BCE (United Monarchy)");
+        } else if (key == GLFW_KEY_G && action == GLFW_PRESS) {
+            s->genesisAutoPlay = !s->genesisAutoPlay;
+            if (s->genesisAutoPlay) {
+                s->bridge->setEraZoomIndex(0, false);
+                if (s->bridge->currentOrderKey() >= increation::ChronoTimeline::kOrderCalendarStart - 5.0) {
+                    s->bridge->setOrderKey(0.0, true);
+                }
+                s->controller->flyTo(12.0, 20.0, 11800000.0, 0.0, 0.0, 1.4);
+                s->yearDirty = true;
+                s->routesDirty = true;
+                s->showToast("Animating Creation -> Pangaea -> Modern Continents ([G] to pause)", 3.2);
+            } else {
+                s->showToast("Genesis animation paused", 1.8);
+            }
         } else if (key == GLFW_KEY_R && action == GLFW_PRESS) {
             s->controller->resetToDefault();
             s->showToast("Camera reset to Levant overview");
@@ -894,11 +1052,37 @@ int main(int argc, char** argv) {
             s->showToast(s->showRoutes ? "Journeys & routes: ON" : "Journeys & routes: OFF");
         } else if (key == GLFW_KEY_H && action == GLFW_PRESS) {
             s->showHud = !s->showHud;
+        } else if (key == GLFW_KEY_T && action == GLFW_PRESS) {
+            s->showTiltShift = !s->showTiltShift;
+            s->showToast(s->showTiltShift ? "Tilt-shift focus: ON" : "Tilt-shift focus: OFF");
         } else if (key == GLFW_KEY_K && action == GLFW_PRESS) {
             const std::string snippet = s->controller->formatKeyframeJson(s->bridge->currentYear());
             std::cout << "\n[Increation Keyframe Capture]\n" << snippet << "\n";
             glfwSetClipboardString(w, snippet.c_str());
             s->showToast("Camera + Year keyframe copied to clipboard & stdout");
+        } else if (key == GLFW_KEY_SPACE && action == GLFW_PRESS && s->storyMode) {
+            if (s->storyPausedAtStop) {
+                ++s->nextPauseIdx;
+                s->storyPausedAtStop = false;
+                s->storyPlaying = true;
+                s->storyPromptText.clear();
+            } else if (s->storyTimeSec >= s->liveTimeline->totalDurationSec - 0.05) {
+                s->storyTimeSec = 0.0;
+                s->nextPauseIdx = 0;
+                s->storyPausedAtStop = false;
+                s->storyPlaying = true;
+                s->storyPromptText.clear();
+                s->showToast("Replaying story from start", 2.0);
+            } else {
+                s->storyPlaying = !s->storyPlaying;
+                if (!s->storyPlaying) {
+                    s->storyPromptText = "Story Paused (Free Explore)  |  [Space] Resume  |  [F5] Reload";
+                } else {
+                    s->storyPromptText.clear();
+                }
+            }
+        } else if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
+            if (s->onReloadScript) s->onReloadScript();
         }
     });
 
@@ -906,7 +1090,7 @@ int main(int argc, char** argv) {
               << "  - Left-Drag: Pan | Right-Drag (or Shift+Drag): Orbit/Tilt | Scroll: Log Zoom (Valley <-> Globe)\n"
               << "  - Ctrl+K: Search Cities, Biblical Events, Journeys, or Years | Click Pin: Chronicle Card\n"
               << "  - Timeline: Drag Bottom Bar / Era Tabs | -/+ (+/-10y), Shift -/+ (+/-1y), ,/. (+/-100y)\n"
-              << "  - B: Toggle Empire Borders | J: Toggle Journeys | H: Clean Map Mode | K: Copy Camera Keyframe JSON\n";
+              << "  - B: Toggle Empire Borders | J: Toggle Journeys | T: Toggle Tilt-Shift | H: Clean Map Mode | K: Copy Camera Keyframe JSON\n";
 
     auto prevTime = std::chrono::steady_clock::now();
     const auto startTime = prevTime;
@@ -918,7 +1102,7 @@ int main(int argc, char** argv) {
         const double elapsed = std::chrono::duration<double>(now - startTime).count();
         prevTime = now;
 
-        if (!app.paletteOpen) {
+        if (!app.paletteOpen && !(app.storyMode && app.storyPlaying)) {
             controller.update(
                 dtSec,
                 glfwGetKey(win, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(win, GLFW_KEY_UP) == GLFW_PRESS,
@@ -931,10 +1115,62 @@ int main(int argc, char** argv) {
                 glfwGetKey(win, GLFW_KEY_PAGE_DOWN) == GLFW_PRESS);
         }
 
+        // Advance interactive Eatscript guided story playback
+        if (app.storyMode && app.storyPlaying) {
+            app.storyTimeSec += dtSec;
+            if (app.nextPauseIdx < timeline.pausePoints.size() &&
+                app.storyTimeSec >= timeline.pausePoints[app.nextPauseIdx].timeSec) {
+                app.storyTimeSec = timeline.pausePoints[app.nextPauseIdx].timeSec;
+                app.storyPlaying = false;
+                app.storyPausedAtStop = true;
+                app.storyPromptText = timeline.pausePoints[app.nextPauseIdx].prompt + "  |  [F5] Reload";
+            } else if (app.storyTimeSec >= timeline.totalDurationSec) {
+                app.storyTimeSec = timeline.totalDurationSec;
+                app.storyPlaying = false;
+                app.storyPausedAtStop = false;
+                app.storyPromptText = "Story complete  |  [Space] Replay  |  [F5] Reload";
+            }
+
+            if (!timeline.cameraTrack.empty()) {
+                controller.setImmediate(timeline.evaluateCamera(app.storyTimeSec));
+            }
+            if (!timeline.yearTrack.empty()) {
+                const int32_t sy = timeline.evaluateHistoricalYear(app.storyTimeSec);
+                if (bridge.isLoaded() && sy != bridge.currentYear()) {
+                    bridge.setYear(sy, false);
+                    app.yearDirty = true;
+                    app.routesDirty = true;
+                }
+            }
+        }
+
+        // Smooth Creation -> Pangaea -> Modern Continents playback ([G])
+        if (app.genesisAutoPlay && !app.paletteOpen) {
+            const double nextKey = bridge.currentOrderKey() + dtSec * 32.0;
+            if (nextKey >= increation::ChronoTimeline::kOrderCalendarStart) {
+                bridge.setOrderKey(increation::ChronoTimeline::kOrderCalendarStart, true);
+                app.genesisAutoPlay = false;
+                app.showToast("Reached Pre-Calendar Horizon (~3000 BCE) — Drag timeline toward 853 BCE Qarqar", 3.5);
+            } else {
+                bridge.setOrderKey(nextKey, false);
+            }
+            app.yearDirty = true;
+            app.routesDirty = true;
+        }
+
         if (app.routesDirty || app.yearDirty) {
-            syncChronicleToGpu(bridge.currentYear(), app.showEmpires, app.showRoutes, false);
+            const bool yearChanged = app.yearDirty;
+            syncChronicleToGpu(bridge.currentOrderKey(), app.showEmpires, app.showRoutes, app.storyMode);
             app.routesDirty = false;
             app.yearDirty = false;
+            if (yearChanged && scriptEngine.isLoaded()) {
+                scriptEngine.dispatchYearChanged(bridge.currentYear());
+            }
+        }
+
+        const double renderTimeSec = app.storyMode ? app.storyTimeSec : elapsed;
+        if (scriptEngine.isLoaded()) {
+            scriptEngine.dispatchFrame(renderTimeSec, dtSec);
         }
 
         if (app.toastTimer > 0.0) {
@@ -943,16 +1179,25 @@ int main(int argc, char** argv) {
         }
 
         const auto& cam = controller.camera();
+        const auto& cp = bridge.chronoPoint();
         increation::InteractiveHudState hud{};
         hud.showInteractiveChrome = app.showHud;
         hud.showYearBadge = true;
         hud.currentYear = bridge.currentYear();
-        hud.yearText = increation::ChronicleBridge::formatYear(bridge.currentYear());
-        hud.eraTitle = increation::ChronicleBridge::eraTitleForYear(bridge.currentYear());
+        hud.yearText = cp.badgeText.empty() ? increation::ChronicleBridge::formatYear(bridge.currentYear()) : cp.badgeText;
+        hud.eraTitle = cp.eraSubtitle.empty() ? increation::ChronicleBridge::eraTitleForYear(bridge.currentYear()) : cp.eraSubtitle;
+        hud.isPrimordial = cp.isPrimordial();
 
         const auto& ez = increation::ChronicleBridge::eraZoomRange(bridge.eraZoomIndex());
-        hud.timelineMinYear = ez.minYear;
-        hud.timelineMaxYear = ez.maxYear;
+        hud.timelineFraction = bridge.timelineFractionForOrderKey(bridge.currentOrderKey());
+        if (increation::ChronoTimeline::kOrderCalendarStart > ez.minOrderKey &&
+            increation::ChronoTimeline::kOrderCalendarStart < ez.maxOrderKey) {
+            hud.horizonFraction = bridge.timelineFractionForOrderKey(increation::ChronoTimeline::kOrderCalendarStart);
+        }
+        const double qarqarKey = increation::ChronoTimeline::orderKeyFromYear(increation::ChronoTimeline::kAnchoredHistoryYear);
+        if (qarqarKey > ez.minOrderKey && qarqarKey < ez.maxOrderKey) {
+            hud.anchorFraction = bridge.timelineFractionForOrderKey(qarqarKey);
+        }
         hud.eraZoomIndex = bridge.eraZoomIndex();
         for (int i = 0; i < increation::ChronicleBridge::kEraZoomCount; ++i) {
             hud.eraTabLabels.push_back(increation::ChronicleBridge::eraZoomRange(i).shortLabel);
@@ -971,6 +1216,7 @@ int main(int argc, char** argv) {
             hud.telemetryText = oss.str();
         }
         hud.toastText = app.toastText;
+        hud.storyPromptText = app.storyPromptText;
         hud.card = app.card;
 
         hud.palette.open = app.paletteOpen;
@@ -980,7 +1226,8 @@ int main(int argc, char** argv) {
             hud.palette.items.push_back({h.category, h.title, h.subtitle});
         }
 
-        renderFullFrame(cam, elapsed, &hud);
+        tiltShiftEnabled = app.showTiltShift;
+        renderFullFrame(cam, renderTimeSec, &hud);
     };
 
 #ifdef __EMSCRIPTEN__

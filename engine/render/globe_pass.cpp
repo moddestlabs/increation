@@ -1,4 +1,5 @@
 #include "render/globe_pass.hpp"
+#include "increation/earth_atlas.hpp"
 
 #include <stb_image.h>
 
@@ -35,6 +36,8 @@ struct GlobeUniforms {
     float viewport[4];
     float camGeo[4];
     float beaconGeo[4];
+    float genesisParams[4];  // x = lightFactor, y = landEmergence, z = floraFactor, w = celestialFactor
+    float tectonicParams[4]; // x = tectonicProgress (0=Pangaea, 1=Modern), y = skyClear, z = seaLevelOffsetM, w = moistureBias
 };
 
 } // namespace
@@ -46,7 +49,8 @@ GlobePass::~GlobePass() {
 bool GlobePass::initialize(WgpuContext& gpu,
                            const std::string& shaderDir,
                            const std::string& assetDir,
-                           WGPUTextureFormat targetFormat) {
+                           WGPUTextureFormat targetFormat,
+                           const std::string& demPath) {
     shutdown();
 
     const std::string code = readTextFile(shaderDir + "/globe.wgsl");
@@ -61,6 +65,48 @@ bool GlobePass::initialize(WgpuContext& gpu,
     if (!pixels) {
         std::cerr << "[Increation Globe] Earth texture not found (" << texPath << "); globe pass disabled.\n";
         return false;
+    }
+
+    // Pack real global elevation (earth_global.dem16) into the alpha channel of earthTex_
+    // Encoding: 0 = -4000m deep ocean, 64 = 0m sea level, 64..255 = 0..6000m (sqrt curve for coastal + mountain detail)
+    EarthDemGrid demGrid{};
+    bool hasDem = false;
+    if (!demPath.empty()) {
+        std::string demErr;
+        hasDem = demGrid.loadFromFile(demPath, &demErr);
+        if (hasDem) {
+            std::cout << "[Increation Globe] Packed global elevation DEM (" << demGrid.width << "x"
+                      << demGrid.height << ") into globe texture alpha for progressive Day 3 uplift.\n";
+        }
+    }
+
+    for (int py = 0; py < h; ++py) {
+        const double latDeg = 90.0 - (static_cast<double>(py) + 0.5) / static_cast<double>(h) * 180.0;
+        for (int px = 0; px < w; ++px) {
+            const size_t idx = (static_cast<size_t>(py) * static_cast<size_t>(w) + static_cast<size_t>(px)) * 4u;
+            uint8_t elevByte = 64u;
+            if (hasDem) {
+                const double lonDeg = (static_cast<double>(px) + 0.5) / static_cast<double>(w) * 360.0 - 180.0;
+                const float elevM = demGrid.sampleMeters(LatLon{latDeg, lonDeg});
+                if (elevM <= 0.0f) {
+                    const float tOcean = std::clamp((elevM + 4000.0f) / 4000.0f, 0.0f, 1.0f);
+                    elevByte = static_cast<uint8_t>(std::lround(tOcean * 63.0f));
+                } else {
+                    const float tLand = std::sqrt(std::clamp(elevM / 6000.0f, 0.0f, 1.0f));
+                    elevByte = static_cast<uint8_t>(std::clamp(64.0f + tLand * 191.0f, 64.0f, 255.0f));
+                }
+            } else {
+                // Fallback when DEM file is unavailable: estimate from RGB ocean/land contrast
+                const float r = static_cast<float>(pixels[idx + 0u]) / 255.0f;
+                const float g = static_cast<float>(pixels[idx + 1u]) / 255.0f;
+                const float b = static_cast<float>(pixels[idx + 2u]) / 255.0f;
+                const float luma = 0.299f * r + 0.587f * g + 0.114f * b;
+                const float blueDom = b - std::max(r, g * 0.92f);
+                const bool ocean = (blueDom > 0.035f && luma < 0.32f);
+                elevByte = ocean ? 20u : static_cast<uint8_t>(std::clamp(90.0f + luma * 140.0f, 70.0f, 240.0f));
+            }
+            pixels[idx + 3u] = elevByte;
+        }
     }
 
     WGPUTextureDescriptor td{};
@@ -153,6 +199,7 @@ bool GlobePass::initialize(WgpuContext& gpu,
     frag.targets = &ct;
 
     WGPURenderPipelineDescriptor rpd{};
+    rpd.label = makeStrViewLit("globe_pipeline");
     rpd.layout = pl;
     rpd.vertex.module = mod;
     rpd.vertex.entryPoint = makeStrViewLit("vs_main");
@@ -196,6 +243,16 @@ void GlobePass::render(WgpuContext& gpu,
     gu.beaconGeo[1] = static_cast<float>(beaconLon * kPi / 180.0);
     gu.beaconGeo[2] = static_cast<float>((beaconLon - 42.0) * kPi / 180.0); // Warm evening terminator just west of Levant
     gu.beaconGeo[3] = showBeacon ? 1.0f : 0.0f;
+
+    gu.genesisParams[0] = genesis_.lightFactor;
+    gu.genesisParams[1] = genesis_.landEmergence;
+    gu.genesisParams[2] = genesis_.floraFactor;
+    gu.genesisParams[3] = genesis_.celestialFactor;
+
+    gu.tectonicParams[0] = genesis_.tectonicProgress;
+    gu.tectonicParams[1] = genesis_.skyClear;
+    gu.tectonicParams[2] = genesis_.seaLevelOffsetM;
+    gu.tectonicParams[3] = genesis_.moistureBias;
 
     wgpuQueueWriteBuffer(gpu.queue(), uniformBuf_, 0, &gu, sizeof(GlobeUniforms));
 

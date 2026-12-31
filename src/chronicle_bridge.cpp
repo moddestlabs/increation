@@ -10,10 +10,32 @@ namespace increation {
 namespace {
 
 constexpr EraZoomRange kEraZooms[ChronicleBridge::kEraZoomCount] = {
-    {"Full (3000 BCE - 100 CE)", "FULL",      -3000, 100,  -960},
-    {"Patriarchs & Exodus",      "PATRIARCH", -2200, -1200, -1446},
-    {"Kingdoms & Exile",         "KINGDOMS",  -1050, -400,  -586},
-    {"1st Century CE",           "1ST CENT",  -10,   100,   30}
+    {"Genesis & Pangaea (Undated)",    "GENESIS",   0.0,    1000.0, 220.0},
+    {"Full (Creation - Modern)",       "FULL",      0.0,    6026.0, 3040.0},
+    {"Patriarchs & Exodus",            "PATRIARCH", 1800.0, 2800.0, 2554.0},
+    {"Kingdoms & Qarqar Anchor",       "KINGDOMS",  2950.0, 3600.0, 3147.0},
+    {"1st Century CE",                 "1ST CENT",  3990.0, 4100.0, 4030.0}
+};
+
+struct PrimordialMilestone {
+    const char* id;
+    const char* title;
+    const char* subtitle;
+    const char* category;
+    double orderKey;
+    double lat;
+    double lon;
+    double altM;
+};
+
+constexpr PrimordialMilestone kPrimordialMilestones[] = {
+    {"genesis_day1",   "Genesis Day 1 — Light",               "Genesis 1:1-5  |  Date Unknown",              "GENESIS", 50.0,   12.0, 20.0, 11500000.0},
+    {"genesis_day2",   "Genesis Day 2 — Expanse",             "Genesis 1:6-8  |  Waters Above & Below",      "GENESIS", 150.0,  12.0, 20.0, 11500000.0},
+    {"genesis_day3",   "Genesis Day 3 — Dry Land & Flora",    "Genesis 1:9-13  |  Pangaea Emerges",          "GENESIS", 255.0,  12.0, 20.0, 11500000.0},
+    {"genesis_day4",   "Genesis Day 4 — Sun, Moon & Stars",   "Genesis 1:14-19  |  Celestial Lights",        "GENESIS", 355.0,  12.0, 20.0, 11500000.0},
+    {"pangaea",        "Pangaea Supercontinent",              "Unified Landmass  |  Date Unknown",           "GENESIS", 660.0,  10.0, 20.0, 12000000.0},
+    {"pangaea_drift",  "Continental Drift (Pangaea -> Modern)","Tectonic Breakup Animation  |  50%",         "GENESIS", 850.0,  12.0, 18.0, 12500000.0},
+    {"battle_qarqar",  "Battle of Qarqar (853 BCE Anchor)",   "853 BCE  |  First Synchronized Anchor Date",  "ANCHOR",  3147.0, 35.74, 36.33, 320000.0},
 };
 
 std::string toLowerCopy(const std::string& s) {
@@ -66,7 +88,7 @@ bool tryParseYearQuery(const std::string& raw, HistoricalYear& outYear) {
         if (isBce || neg) outYear = -std::abs(val);
         else if (isCe) outYear = std::abs(val);
         else outYear = val;
-        outYear = std::clamp(outYear, HistoricalYear{-3000}, HistoricalYear{2000});
+        outYear = std::clamp(outYear, ChronoTimeline::kCalendarFloorYear, ChronoTimeline::kCalendarMaxYear);
         return true;
     } catch (...) {
         return false;
@@ -88,16 +110,25 @@ bool ChronicleBridge::loadChronicle(const std::string& jsonPath, std::string* ou
         return false;
     }
     loaded_ = true;
-    return setYear(currentYear_, true);
+    return setOrderKey(currentOrderKey_, true);
 }
 
-bool ChronicleBridge::setYear(HistoricalYear year, bool force) {
-    const HistoricalYear clamped = std::clamp(year, HistoricalYear{-3000}, HistoricalYear{500});
-    if (!force && loaded_ && clamped == currentYear_) {
+bool ChronicleBridge::setOrderKey(double orderKey, bool force) {
+    const double clamped = std::clamp(orderKey, ChronoTimeline::kOrderMin, ChronoTimeline::orderKeyMax());
+    if (!force && loaded_ && std::abs(clamped - currentOrderKey_) < 1e-4) {
         return false;
     }
-    currentYear_ = clamped;
+    currentOrderKey_ = clamped;
+    chronoPoint_ = ChronoTimeline::evaluate(currentOrderKey_);
+    currentYear_ = chronoPoint_.calendarYear.value_or(ChronoTimeline::kCalendarFloorYear);
+
     if (!loaded_) return true;
+
+    if (chronoPoint_.isPrimordial()) {
+        snapshot_ = WorldEpochSnapshot{};
+        snapshot_.year = currentYear_;
+        return true;
+    }
 
     // Evaluate event-sourced chronicle (projection is only used for legacy Vec2f; we use LatLon directly)
     MapProjection dummyProj{};
@@ -105,8 +136,20 @@ bool ChronicleBridge::setYear(HistoricalYear year, bool force) {
     return true;
 }
 
+bool ChronicleBridge::stepOrderKey(double deltaOrder) {
+    return setOrderKey(currentOrderKey_ + deltaOrder, false);
+}
+
+bool ChronicleBridge::setYear(HistoricalYear year, bool force) {
+    return setOrderKey(ChronoTimeline::orderKeyFromYear(year), force);
+}
+
 bool ChronicleBridge::stepYear(int32_t deltaYears) {
-    return setYear(currentYear_ + deltaYears, false);
+    if (chronoPoint_.isPrimordial()) {
+        // In primordial/drift phases, step smoothly along the ordinal axis
+        return stepOrderKey(static_cast<double>(deltaYears));
+    }
+    return stepOrderKey(static_cast<double>(deltaYears));
 }
 
 bool ChronicleBridge::findPoiLatLon(const std::string& poiId, LatLon& outLatLon) const {
@@ -352,6 +395,27 @@ std::vector<SearchHit> ChronicleBridge::search(const std::string& query) const {
         hits.push_back(std::move(h));
     }
 
+    // 1b. Primordial Creation, Pangaea, Drift & 853 BCE Battle of Qarqar Anchor
+    for (const auto& pm : kPrimordialMilestones) {
+        const int sc = std::max(fuzzyScore(qLower, pm.title), fuzzyScore(qLower, pm.subtitle));
+        if (sc > 0) {
+            SearchHit h;
+            h.kind = SearchHit::Kind::ChronoMilestone;
+            h.id = pm.id;
+            h.title = pm.title;
+            h.subtitle = pm.subtitle;
+            h.category = pm.category;
+            h.lat = pm.lat;
+            h.lon = pm.lon;
+            h.targetAltM = pm.altM;
+            h.targetOrderKey = pm.orderKey;
+            h.hasOrderKey = true;
+            h.hasLocation = true;
+            h.score = sc + 20;
+            hits.push_back(std::move(h));
+        }
+    }
+
     // 2. Era zoom bookmarks
     for (int i = 0; i < kEraZoomCount; ++i) {
         const auto& ez = kEraZooms[i];
@@ -361,10 +425,11 @@ std::vector<SearchHit> ChronicleBridge::search(const std::string& query) const {
             h.kind = SearchHit::Kind::Era;
             h.id = std::to_string(i);
             h.title = ez.label;
-            h.subtitle = "Focus timeline & jump to " + formatYear(ez.defaultJumpYear);
+            const ChronoPoint defPt = ChronoTimeline::evaluate(ez.defaultOrderKey);
+            h.subtitle = "Focus timeline & jump to " + defPt.badgeText;
             h.category = "ERA";
-            h.targetYear = ez.defaultJumpYear;
-            h.hasYear = true;
+            h.targetOrderKey = ez.defaultOrderKey;
+            h.hasOrderKey = true;
             h.score = sc + 5;
             hits.push_back(std::move(h));
         }
@@ -488,39 +553,41 @@ int ChronicleBridge::hitTestEraTab(float mx, float my, float vpW, float vpH) {
     return std::clamp(idx, 0, kEraZoomCount - 1);
 }
 
-HistoricalYear ChronicleBridge::yearFromTimelineX(float mx, float vpW, float vpH) const {
+double ChronicleBridge::orderKeyFromTimelineX(float mx, float vpW, float vpH) const {
     const auto g = computeTimelineBarGeom(vpW, vpH);
     const float t = std::clamp((mx - g.trackX0) / std::max(1.0f, g.trackX1 - g.trackX0), 0.0f, 1.0f);
     const auto& r = eraZoomRange(eraZoomIdx_);
-    return static_cast<HistoricalYear>(std::lround(static_cast<double>(r.minYear) +
-                                                   static_cast<double>(r.maxYear - r.minYear) * t));
+    return r.minOrderKey + (r.maxOrderKey - r.minOrderKey) * static_cast<double>(t);
+}
+
+HistoricalYear ChronicleBridge::yearFromTimelineX(float mx, float vpW, float vpH) const {
+    const double key = orderKeyFromTimelineX(mx, vpW, vpH);
+    return ChronoTimeline::yearFromOrderKey(key).value_or(ChronoTimeline::kCalendarFloorYear);
+}
+
+float ChronicleBridge::timelineFractionForOrderKey(double orderKey) const {
+    const auto& r = eraZoomRange(eraZoomIdx_);
+    const double span = std::max(1.0, r.maxOrderKey - r.minOrderKey);
+    return static_cast<float>(std::clamp((orderKey - r.minOrderKey) / span, 0.0, 1.0));
 }
 
 void ChronicleBridge::setEraZoomIndex(int idx, bool jumpIfOutOfRange) {
     eraZoomIdx_ = std::clamp(idx, 0, kEraZoomCount - 1);
     const auto& r = eraZoomRange(eraZoomIdx_);
-    if (jumpIfOutOfRange && (currentYear_ < r.minYear || currentYear_ > r.maxYear)) {
-        setYear(r.defaultJumpYear, false);
+    if (jumpIfOutOfRange && (currentOrderKey_ < r.minOrderKey || currentOrderKey_ > r.maxOrderKey)) {
+        setOrderKey(r.defaultOrderKey, false);
     }
 }
 
 std::string ChronicleBridge::formatYear(HistoricalYear year) {
-    if (year < 0) return std::to_string(-year) + " BCE";
-    if (year == 0) return "1 BCE";
-    return std::to_string(year) + " CE";
+    const DatePrecision prec = (year < ChronoTimeline::kAnchoredHistoryYear)
+                                   ? DatePrecision::Approximate
+                                   : DatePrecision::Anchored;
+    return ChronoTimeline::formatCalendarYear(year, prec);
 }
 
 std::string ChronicleBridge::eraTitleForYear(HistoricalYear year) {
-    if (year < -2100) return "Early Ancient World";
-    if (year < -1800) return "Patriarchal Era";
-    if (year < -1400) return "Sojourn & Exodus";
-    if (year < -1050) return "Judges & Conquest";
-    if (year < -930)  return "United Monarchy";
-    if (year < -586)  return "Divided Kingdom";
-    if (year < -332)  return "Exile & Persian Return";
-    if (year < -63)   return "Hellenistic Era";
-    if (year <= 100)  return "1st Century CE";
-    return "Late Antiquity";
+    return ChronoTimeline::evaluate(ChronoTimeline::orderKeyFromYear(year)).eraSubtitle;
 }
 
 } // namespace increation
