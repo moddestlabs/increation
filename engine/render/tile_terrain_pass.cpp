@@ -155,7 +155,22 @@ bool TileTerrainPass::initialize(WgpuContext& gpu,
         climateSampler_ = wgpuDeviceCreateSampler(gpu.device(), &csd);
     }
 
+    {
+        WGPUSamplerDescriptor nsd{};
+        nsd.addressModeU = WGPUAddressMode_Repeat;
+        nsd.addressModeV = WGPUAddressMode_Repeat;
+        nsd.addressModeW = WGPUAddressMode_ClampToEdge;
+        nsd.magFilter = WGPUFilterMode_Linear;
+        nsd.minFilter = WGPUFilterMode_Linear;
+        nsd.mipmapFilter = WGPUMipmapFilterMode_Linear;
+        nsd.maxAnisotropy = 1;
+        noiseSampler_ = wgpuDeviceCreateSampler(gpu.device(), &nsd);
+    }
+
     if (!buildClimateTexture(gpu, climatePath)) {
+        return false;
+    }
+    if (!buildNoiseTexture(gpu)) {
         return false;
     }
 
@@ -169,7 +184,12 @@ bool TileTerrainPass::initialize(WgpuContext& gpu,
     if (!buildPipeline(gpu, shaderDir + "/tile_terrain.wgsl", targetFormat)) {
         return false;
     }
-    if (!buildGridMesh(gpu, 64u)) {
+#ifdef __EMSCRIPTEN__
+    constexpr uint32_t kGridSegs = 32u;
+#else
+    constexpr uint32_t kGridSegs = 64u;
+#endif
+    if (!buildGridMesh(gpu, kGridSegs)) {
         return false;
     }
     if (!ensureDepthTarget(gpu)) {
@@ -280,6 +300,119 @@ bool TileTerrainPass::buildClimateTexture(WgpuContext& gpu, const std::string& c
     return true;
 }
 
+bool TileTerrainPass::buildNoiseTexture(WgpuContext& gpu) {
+    // Seamless 256x256 RGBA8 periodic C2 gradient noise texture:
+    //   R = 3-octave FBM A (macro/meso/fine biome variation)
+    //   G = 3-octave FBM B (independent domain-warp & secondary variation)
+    //   B = d(bump)/du * 0.5 + 0.5 (precomputed isotropic micro-normal X)
+    //   A = d(bump)/dv * 0.5 + 0.5 (precomputed isotropic micro-normal Z)
+    constexpr uint32_t kN = 256u;
+    auto hashGrad = [](int xi, int yi, uint32_t seed, float& gx, float& gy) {
+        uint32_t h = static_cast<uint32_t>(xi) * 374761393u +
+                     static_cast<uint32_t>(yi) * 668265263u +
+                     seed * 1442695041u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        h ^= (h >> 16);
+        const float ang = static_cast<float>(h & 0xFFFFu) * (6.28318530718f / 65536.0f);
+        gx = std::cos(ang);
+        gy = std::sin(ang);
+    };
+
+    auto periodicPerlin = [&](float u, float v, int period, uint32_t seed) -> float {
+        const float x = u * static_cast<float>(period);
+        const float y = v * static_cast<float>(period);
+        const int x0 = static_cast<int>(std::floor(x));
+        const int y0 = static_cast<int>(std::floor(y));
+        const float fx = x - static_cast<float>(x0);
+        const float fy = y - static_cast<float>(y0);
+
+        const int ix0 = ((x0 % period) + period) % period;
+        const int iy0 = ((y0 % period) + period) % period;
+        const int ix1 = (ix0 + 1) % period;
+        const int iy1 = (iy0 + 1) % period;
+
+        float g00x, g00y, g10x, g10y, g01x, g01y, g11x, g11y;
+        hashGrad(ix0, iy0, seed, g00x, g00y);
+        hashGrad(ix1, iy0, seed, g10x, g10y);
+        hashGrad(ix0, iy1, seed, g01x, g01y);
+        hashGrad(ix1, iy1, seed, g11x, g11y);
+
+        const float d00 = g00x * fx + g00y * fy;
+        const float d10 = g10x * (fx - 1.0f) + g10y * fy;
+        const float d01 = g01x * fx + g01y * (fy - 1.0f);
+        const float d11 = g11x * (fx - 1.0f) + g11y * (fy - 1.0f);
+
+        // Quintic C2 smoothstep (zero grid-line derivative discontinuities)
+        const float ux = fx * fx * fx * (fx * (fx * 6.0f - 15.0f) + 10.0f);
+        const float uy = fy * fy * fy * (fy * (fy * 6.0f - 15.0f) + 10.0f);
+        const float nx0 = d00 + (d10 - d00) * ux;
+        const float nx1 = d01 + (d11 - d01) * ux;
+        return 0.5f + 0.5f * std::clamp((nx0 + (nx1 - nx0) * uy) * 1.4142135f, -1.0f, 1.0f);
+    };
+
+    auto fbm3Periodic = [&](float u, float v, int basePeriod, uint32_t seed) -> float {
+        const float n0 = periodicPerlin(u, v, basePeriod, seed);
+        const float n1 = periodicPerlin(u, v, basePeriod * 2, seed + 17u);
+        const float n2 = periodicPerlin(u, v, basePeriod * 4, seed + 37u);
+        return (n0 * 0.5714286f + n1 * 0.2857143f + n2 * 0.1428571f);
+    };
+
+    std::vector<float> bumpField(static_cast<size_t>(kN) * kN);
+    std::vector<uint8_t> rgba(static_cast<size_t>(kN) * kN * 4u);
+
+    for (uint32_t y = 0; y < kN; ++y) {
+        const float v = static_cast<float>(y) / static_cast<float>(kN);
+        for (uint32_t x = 0; x < kN; ++x) {
+            const float u = static_cast<float>(x) / static_cast<float>(kN);
+            const size_t idx = static_cast<size_t>(y) * kN + x;
+            const float r = fbm3Periodic(u, v, 8, 101u);
+            const float g = fbm3Periodic(u, v, 8, 307u);
+            bumpField[idx] = periodicPerlin(u, v, 16, 709u);
+            rgba[idx * 4u + 0u] = static_cast<uint8_t>(std::lround(std::clamp(r, 0.0f, 1.0f) * 255.0f));
+            rgba[idx * 4u + 1u] = static_cast<uint8_t>(std::lround(std::clamp(g, 0.0f, 1.0f) * 255.0f));
+        }
+    }
+
+    // Pack central-difference bump gradient into B, A channels (seamless wrap)
+    for (uint32_t y = 0; y < kN; ++y) {
+        const uint32_t yPrev = (y + kN - 1u) % kN;
+        const uint32_t yNext = (y + 1u) % kN;
+        for (uint32_t x = 0; x < kN; ++x) {
+            const uint32_t xPrev = (x + kN - 1u) % kN;
+            const uint32_t xNext = (x + 1u) % kN;
+            const float dx = (bumpField[static_cast<size_t>(y) * kN + xNext] -
+                              bumpField[static_cast<size_t>(y) * kN + xPrev]) * 2.5f;
+            const float dy = (bumpField[static_cast<size_t>(yNext) * kN + x] -
+                              bumpField[static_cast<size_t>(yPrev) * kN + x]) * 2.5f;
+            const size_t idx = static_cast<size_t>(y) * kN + x;
+            rgba[idx * 4u + 2u] = static_cast<uint8_t>(std::lround(std::clamp(dx * 0.5f + 0.5f, 0.0f, 1.0f) * 255.0f));
+            rgba[idx * 4u + 3u] = static_cast<uint8_t>(std::lround(std::clamp(dy * 0.5f + 0.5f, 0.0f, 1.0f) * 255.0f));
+        }
+    }
+
+    WGPUTextureDescriptor td{};
+    td.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
+    td.dimension = WGPUTextureDimension_2D;
+    td.size = {kN, kN, 1};
+    td.format = WGPUTextureFormat_RGBA8Unorm;
+    td.mipLevelCount = 1;
+    td.sampleCount = 1;
+    noiseTex_ = wgpuDeviceCreateTexture(gpu.device(), &td);
+    if (!noiseTex_) return false;
+    noiseView_ = wgpuTextureCreateView(noiseTex_, nullptr);
+    if (!noiseView_) return false;
+
+    WGPUTexelCopyTextureInfo dst{};
+    dst.texture = noiseTex_;
+    dst.aspect = WGPUTextureAspect_All;
+    WGPUTexelCopyBufferLayout layout{};
+    layout.bytesPerRow = kN * 4u;
+    layout.rowsPerImage = kN;
+    WGPUExtent3D ext{kN, kN, 1};
+    wgpuQueueWriteTexture(gpu.queue(), &dst, rgba.data(), rgba.size(), &layout, &ext);
+    return true;
+}
+
 bool TileTerrainPass::buildPipeline(WgpuContext& gpu, const std::string& wgslPath, WGPUTextureFormat targetFormat) {
     const std::string code = readTextFile(wgslPath);
     if (code.empty()) {
@@ -296,7 +429,7 @@ bool TileTerrainPass::buildPipeline(WgpuContext& gpu, const std::string& wgslPat
     WGPUShaderModule mod = wgpuDeviceCreateShaderModule(gpu.device(), &smd);
     if (!mod) return false;
 
-    WGPUBindGroupLayoutEntry entries[6]{};
+    WGPUBindGroupLayoutEntry entries[8]{};
     entries[0].binding = 0;
     entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     entries[0].buffer.type = WGPUBufferBindingType_Uniform;
@@ -325,8 +458,17 @@ bool TileTerrainPass::buildPipeline(WgpuContext& gpu, const std::string& wgslPat
     entries[5].visibility = WGPUShaderStage_Fragment;
     entries[5].sampler.type = WGPUSamplerBindingType_Filtering;
 
+    entries[6].binding = 6;
+    entries[6].visibility = WGPUShaderStage_Fragment;
+    entries[6].texture.sampleType = WGPUTextureSampleType_Float;
+    entries[6].texture.viewDimension = WGPUTextureViewDimension_2D;
+
+    entries[7].binding = 7;
+    entries[7].visibility = WGPUShaderStage_Fragment;
+    entries[7].sampler.type = WGPUSamplerBindingType_Filtering;
+
     WGPUBindGroupLayoutDescriptor bgld{};
-    bgld.entryCount = 6;
+    bgld.entryCount = 8;
     bgld.entries = entries;
     bindGroupLayout_ = wgpuDeviceCreateBindGroupLayout(gpu.device(), &bgld);
 
@@ -510,17 +652,19 @@ void TileTerrainPass::uploadCompletedTiles(WgpuContext& gpu) {
             wgpuQueueWriteTexture(gpu.queue(), &dst, gt->cpuWaterMask.data(), gt->cpuWaterMask.size(), &layout, &ext);
         }
 
-        WGPUBindGroupEntry bgE[6]{};
+        WGPUBindGroupEntry bgE[8]{};
         bgE[0].binding = 0; bgE[0].buffer = slotUniformBuf_; bgE[0].size = sizeof(TileUniforms);
         bgE[1].binding = 1; bgE[1].buffer = gt->heightBuf;   bgE[1].size = hBytes;
         bgE[2].binding = 2; bgE[2].textureView = gt->waterView;
         bgE[3].binding = 3; bgE[3].textureView = climateView_;
         bgE[4].binding = 4; bgE[4].sampler = sampler_;
         bgE[5].binding = 5; bgE[5].sampler = climateSampler_;
+        bgE[6].binding = 6; bgE[6].textureView = noiseView_;
+        bgE[7].binding = 7; bgE[7].sampler = noiseSampler_;
 
         WGPUBindGroupDescriptor bgd{};
         bgd.layout = bindGroupLayout_;
-        bgd.entryCount = 6;
+        bgd.entryCount = 8;
         bgd.entries = bgE;
         gt->bindGroup = wgpuDeviceCreateBindGroup(gpu.device(), &bgd);
 
@@ -651,6 +795,9 @@ void TileTerrainPass::render(WgpuContext& gpu,
     const double desiredTileM = std::max(1500.0, camera.altitudeM * 0.62);
     const int desiredZ = std::clamp(static_cast<int>(std::round(std::log2(worldCircumAtLatM / desiredTileM))),
                                     kMinZoom, kMaxZoom);
+    if (desiredZ != activeZoom_) {
+        fetcher_.pruneStaleZoom(desiredZ, kMinZoom);
+    }
     activeZoom_ = desiredZ;
 
     double camMx = 0.0, camMy = 0.0;
@@ -680,6 +827,34 @@ void TileTerrainPass::render(WgpuContext& gpu,
 
     std::vector<uint8_t> uniformScratch(static_cast<size_t>(kMaxDrawSlots) * kUniformStride, 0);
 
+    auto tileVisibleInFrustum = [&](float cxKm, float czKm, float halfSpanKm) -> bool {
+        // Test 8 AABB corners against clip planes (generous Y bounds for bathymetry & exaggerated peaks)
+        const float xs[2] = {cxKm - halfSpanKm, cxKm + halfSpanKm};
+        const float ys[2] = {-20.0f, 35.0f};
+        const float zs[2] = {czKm - halfSpanKm, czKm + halfSpanKm};
+        int outLeft = 0, outRight = 0, outBot = 0, outTop = 0, outNear = 0, outFar = 0;
+        for (int ix = 0; ix < 2; ++ix) {
+            for (int iy = 0; iy < 2; ++iy) {
+                for (int iz = 0; iz < 2; ++iz) {
+                    const float x = xs[ix], y = ys[iy], z = zs[iz];
+                    const float cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+                    const float cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+                    const float cz = vp[2] * x + vp[6] * y + vp[10] * z + vp[14];
+                    const float cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+                    if (cx < -cw) ++outLeft;
+                    if (cx >  cw) ++outRight;
+                    if (cy < -cw) ++outBot;
+                    if (cy >  cw) ++outTop;
+                    if (cz < 0.0f) ++outNear;
+                    if (cz >  cw) ++outFar;
+                }
+            }
+        }
+        return !(outLeft == 8 || outRight == 8 || outBot == 8 || outTop == 8 || outNear == 8 || outFar == 8);
+    };
+
+    const bool allowNewFetches = (camera.globeBlend < 0.75);
+
     for (int dy = -radY; dy <= radY && draws.size() < kMaxDrawSlots; ++dy) {
         const int ty = centerTy + dy;
         if (ty < 0 || ty >= n) continue;
@@ -688,6 +863,19 @@ void TileTerrainPass::render(WgpuContext& gpu,
             const int rawTx = centerTx + dx;
             int tx = rawTx % n;
             if (tx < 0) tx += n;
+
+            // Compute exact tile center in camera-centered km space (seamless 360 wrap!)
+            const double tileCenterMx = -kHalfWorldM + (static_cast<double>(tx) + 0.5) * tileMercSpan;
+            const double tileCenterMy =  kHalfWorldM - (static_cast<double>(ty) + 0.5) * tileMercSpan;
+            const double dmx = wrapDeltaMercX(tileCenterMx - camMx);
+            const double dmy = camMy - tileCenterMy;
+            const float tileCenterXKm = static_cast<float>(dmx * kmScale);
+            const float tileCenterZKm = static_cast<float>(dmy * kmScale);
+
+            // Frustum-cull offscreen tiles (saves ~50-65% of draws & avoids fetching invisible tiles)
+            if (!tileVisibleInFrustum(tileCenterXKm, tileCenterZKm, tileSpanKm * 0.52f)) {
+                continue;
+            }
 
             const TileKey wantKey{desiredZ, tx, ty};
             GpuTile* renderTile = nullptr;
@@ -699,8 +887,10 @@ void TileTerrainPass::render(WgpuContext& gpu,
                 renderTile->lastUsedFrame = frameCounter_;
             } else {
                 // Request desired tile (center tiles get high priority)
-                const bool highPrio = (std::abs(dx) <= 1 && std::abs(dy) <= 1);
-                fetcher_.requestTile(wantKey, highPrio);
+                if (allowNewFetches) {
+                    const bool highPrio = (std::abs(dx) <= 1 && std::abs(dy) <= 1);
+                    fetcher_.requestTile(wantKey, highPrio);
+                }
 
                 // Walk up quadtree for immediate zero-hole parent fallback
                 for (int az = desiredZ - 1; az >= kMinZoom; --az) {
@@ -723,12 +913,6 @@ void TileTerrainPass::render(WgpuContext& gpu,
 
             if (!renderTile) continue;
 
-            // Compute exact tile center in camera-centered km space (seamless 360 wrap!)
-            const double tileCenterMx = -kHalfWorldM + (static_cast<double>(tx) + 0.5) * tileMercSpan;
-            const double tileCenterMy =  kHalfWorldM - (static_cast<double>(ty) + 0.5) * tileMercSpan;
-            const double dmx = wrapDeltaMercX(tileCenterMx - camMx);
-            const double dmy = camMy - tileCenterMy;
-
             TileUniforms tu{};
             std::memcpy(tu.viewProj, vp.data(), sizeof(tu.viewProj));
             tu.cameraPosKm[0] = camPos.x;
@@ -741,8 +925,8 @@ void TileTerrainPass::render(WgpuContext& gpu,
             tu.sunDir[2] = -std::cos(azRad) * cosEl;
             tu.sunDir[3] = verticalExaggeration_;
 
-            tu.tileRectKm[0] = static_cast<float>(dmx * kmScale);
-            tu.tileRectKm[1] = static_cast<float>(dmy * kmScale);
+            tu.tileRectKm[0] = tileCenterXKm;
+            tu.tileRectKm[1] = tileCenterZKm;
             tu.tileRectKm[2] = tileSpanKm;
             tu.tileRectKm[3] = tileSpanKm;
 
@@ -834,6 +1018,9 @@ void TileTerrainPass::shutdown() {
     if (bindGroupLayout_) { wgpuBindGroupLayoutRelease(bindGroupLayout_); bindGroupLayout_ = nullptr; }
     if (depthView_) { wgpuTextureViewRelease(depthView_); depthView_ = nullptr; }
     if (depthTex_) { wgpuTextureRelease(depthTex_); depthTex_ = nullptr; }
+    if (noiseView_) { wgpuTextureViewRelease(noiseView_); noiseView_ = nullptr; }
+    if (noiseTex_) { wgpuTextureRelease(noiseTex_); noiseTex_ = nullptr; }
+    if (noiseSampler_) { wgpuSamplerRelease(noiseSampler_); noiseSampler_ = nullptr; }
     if (climateView_) { wgpuTextureViewRelease(climateView_); climateView_ = nullptr; }
     if (climateTex_) { wgpuTextureRelease(climateTex_); climateTex_ = nullptr; }
     if (climateSampler_) { wgpuSamplerRelease(climateSampler_); climateSampler_ = nullptr; }

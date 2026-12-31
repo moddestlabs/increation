@@ -1,110 +1,163 @@
-# Increation: Architectural Blueprint & Minimal Earth-History Data Schema (`BLUEPRINT.md`)
+# Increation: Architectural Blueprint (`BLUEPRINT.md`)
 
-> **Vision:** An immersive, 2.5D "Living Cartography" exploration of **the real world throughout human history**, built on the [Encharted](file:///c:/git/encharted/BLUEPRINT.md) rendering and procedural cartography paradigm. Players walk, sail, and traverse an antique hand-inked 2.5D tabletop Earth where coastlines, empires, cities, wonders, and trade routes evolve continuously as you scrub or travel through time.
-
----
-
-## 1. The Core Problem & Why Living Cartography Solves It
-
-Simulating the real Earth in a photorealistic 3D engine requires petabytes of satellite imagery, LiDAR elevation meshes, and building footprints—and still fails to represent past eras where no satellite data exists.
-
-**Increation** flips the problem by leaning into **Encharted's Living Cartography aesthetic**:
-1. **Macro-Cartographic Abstraction:** On an antique 2.5D parchment map, players expect iconic coastlines, mountain hachures, major rivers, cased trade highways, watercolor empire washes, and miniature 2.5D `InkCanvas` standees—not every modern street corner.
-2. **Macro Real Data + Micro Procedural Synthesis:** Real-world data provides only the **recognizable skeleton** (~10–20 MB total for the entire planet across history). Deterministic procedural generation fills every chunk with ink-wash forests, coastal coves, rocky outcrops, rural hamlets, and local encounters.
-3. **Event-Sourced History (No Per-Era Snapshots):** History is never stored as separate maps per century. It is stored as **Base Earth + Temporal Intervals** evaluated live against `currentYear`.
+> **Vision:** A true-scale, 3D interactive historical map and 4K/60fps documentary engine built in C++20 and WebGPU. One camera descends seamlessly from full-Earth orbit to any valley on the planet, while a unified timeline sweeps continuously from Genesis Creation and continental breakup through ancient Biblical and worldwide history into the modern era.
 
 ---
 
-## 2. Minimal 4-Layer Earth Data Stack (~10–20 MB Total)
+## 1. Architectural Shift (v1 Tabletop → v2 True-Scale WebGPU Engine)
+
+Increation originally prototyped as a 2.5D tabletop bridge over an external engine. It has since been rebuilt from the ground up as a **self-contained C++20 / WebGPU engine** with zero external engine dependencies:
+
+1. **One Camera, One True-Scale World:** Instead of fixed regional tabletops, `MapController` operates in real geographic coordinates `(lat, lon, altitudeM, pitch, yaw)` with log-space altitude zoom from **`1.5 km`** (valley floor) to **`12,000 km`** (full-Earth orbit). Between `1,400 km` and `3,400 km`, the camera automatically dissolves between the flat streaming terrain and the 3D spherical globe.
+2. **Real Elevation + Procedural Historical Surface:** Rather than relying on modern satellite imagery full of highways and modern cities, `TileTerrainPass` streams real worldwide elevation/bathymetry (AWS Terrarium DEM tiles, `z2–z11`) and shades the surface procedurally from true height, slope, global climate (`.clim`), and world-locked fractal micro-detail. That lets shaders modulate sea level, moisture, vegetation, and primordial land emergence live in real time.
+3. **Dual-Target Native + Zero-DOM WebGPU:** The same C++20 engine and WGSL shaders compile to both native Windows (`wgpu-native` + GLFW 3.4, with headless 4K/60fps video export) and Zero-DOM WebAssembly (`emcc` + `emdawnwebgpu`, with mobile multi-touch gestures and GitHub Pages deployment).
+4. **Interactive Explorer + Documentary Director:** The same render pipeline powers three modes: interactive exploration, Eatscript-driven guided tours (`--script`), and deterministic offline 4K/60fps MP4 rendering (`--export-video`).
+
+---
+
+## 2. High-Level System Architecture
 
 ```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                   INCREATION LAYERED EARTH-HISTORY STACK                   │
-├────────────────────────────────────────────────────────────────────────────┤
-│ Layer 4: Procedural Micro-Detail (0 bytes GIS)                             │
-│   • Deterministic per-chunk forests, rocks, rural hamlets, NPC hooks       │
-│   • Fractal coastline jitter & concentric ink water-lining                 │
-├────────────────────────────────────────────────────────────────────────────┤
-│ Layer 3: Event-Sourced History Chronicle (~1–3 MB)                         │
-│   • Keyframed HistoricalPoi lifespans (cities, wonders, battle sites)      │
-│   • Temporal TradeRouteEdge graph (auto-routed via A* over terrain)        │
-│   • Coarse EmpireTerritory polygons / Voronoi cultural influence           │
-│   • Year-gated .eats physical mutations (canals, eruptions, reclamation)   │
-├────────────────────────────────────────────────────────────────────────────┤
-│ Layer 2: Major Hydrography & Coarse Climate (~1 MB)                        │
-│   • ~300–500 major river polylines (Natural Earth 1:50m / 1:110m)          │
-│   • 1024×512 (temperature, moisture) climate grid + Paleo-Climate curves   │
-├────────────────────────────────────────────────────────────────────────────┤
-│ Layer 1: Global Elevation & Bathymetry Raster (~4–8 MB)                    │
-│   • 4096×2048 16-bit signed elevation/bathymetry (downsampled ETOPO1/GEBCO)│
-│   • Modulated by historical sea_level(year) for Ice Age / Holocene shifts  │
-└────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                        INCREATION v2 ARCHITECTURE                            │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  Presentation & Entry (src/main.cpp, web/index.html)                         │
+│   • Interactive Explorer (Desktop mouse/kb + WASM mobile multi-touch)        │
+│   • Scripted Preview (--preview)  |  Headless 4K/60fps Export (native only)  │
+├──────────────────────────────┬───────────────────────────────────────────────┤
+│  Zero-GPU Core Library       │  Scripting & Documentary Pipeline             │
+│  (increation_core)           │   • ScriptEngine (embedded Eatscript VM)      │
+│   • ChronoTimeline (hybrid   │     - story.* / chronicle.* / cam.* / ui.*    │
+│     ordinal + calendar axis) │     - Live hooks + F5 hot-reload              │
+│   • HistoryChronicle (event- │   • Timeline (keyframed camera, year, beats,  │
+│     sourced JSON database)   │     routes, labels, cards, cross-sections)    │
+│   • EarthAtlas (.dem16,      │   • VideoExporter + OfflineAudioMixer (FFmpeg │
+│     .clim, .rivers loaders)  │     + miniaudio, native only)                 │
+│   • ChronicleBridge (routes, │   • director/ (build_timeline, export_mp4)    │
+│     labels, cards, Ctrl+K)   │                                               │
+├──────────────────────────────┴───────────────────────────────────────────────┤
+│  WebGPU Render Engine (increation_engine — wgpu-native / emdawnwebgpu)       │
+│   1. TileTerrainPass + TileFetcher  (Streaming z2–z11 DEM + paleo shading)   │
+│      └─ or TerrainPass (+ nested inset) + CrossSectionPass (static regions)  │
+│   2. RibbonPass       (HDR glowing journeys, trade routes, empire borders)   │
+│   3. GlobePass        (3D Earth sphere, atmosphere, Genesis/Pangaea morph)   │
+│   4. PostFxPass       (RGBA16Float HDR -> bloom, tilt-shift DoF, warm grade) │
+│   5. OverlayPass + TextEngine (FreeType + HarfBuzz R8 atlas, HUD & UI)       │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Layer 1: Global Elevation & Bathymetry (`EarthDemGrid`)
-- **Format:** `4096 × 2048` 16-bit signed integer grid (10 km/px at the equator), compressed to ~4–8 MB.
-- **Runtime Enhancement:** Bilinearly sampled elevation is combined with deterministic multi-octave FBM noise and coastline midpoint perturbation so close-up shorelines exhibit organic coves, bays, and peninsulas rather than blurry raster pixels.
-- **Paleo Sea-Level Shift:** Shifting `seaLevelMeters` by `-120m` (Last Glacial Maximum, ~20,000 BCE) automatically exposes **Doggerland**, **Beringia**, and **Sundaland** with zero extra map assets.
+---
 
-### Layer 2: Coarse Climate & Major Rivers
-- **Climate (`1024 × 512`, 2 channels: `temperature`, `moisture`):** Maps directly onto Encharted's `BiomeId` (`LushMeadow`, `DeciduousWoodland`, `TaigaPines`, `AridSteppe`, `BadlandsCanyon`, `AlpinePeak`, `SnowyTundra`, `GlacialIce`).
-- **Climate Epoch Modulators:** Lightweight regional delta curves adjust moisture/temperature by era (e.g., *African Humid Period / Green Sahara* from 9000–3500 BCE, *Medieval Warm Period*, *Little Ice Age*).
-- **Major Rivers (`MajorRiverNetwork`):** Only major named rivers (~300–500 polylines) are stored explicitly as `RiverSegment` splines. Minor tributaries are generated procedurally downhill along the DEM gradient.
+## 3. Core Libraries & Data Model (`increation_core`)
 
-### Layer 3: Event-Sourced History (`HistoryChronicle`)
-Instead of baking maps for every year, every historical entity has a `[startYear, endYear]` interval and/or a small list of keyframes:
+`increation_core` is a static C++20 library with **zero GPU dependencies**, cleanly separating historical/geographic logic from rendering.
 
-1. **`HistoricalPoi`:**
-   - Fixed `(lat, lon)` coordinate, deterministic `seed`, and a sorted array of `PoiKeyframe` entries (`year`, `name`, `subtitle`, `tier`, `culture`, `wonderId`).
-   - Evaluating at `currentYear` selects the latest keyframe with `kf.year <= currentYear` (or hides the POI if `currentYear < foundedYear`).
-   - Swapping `currentYear` seamlessly morphs a site from *unsettled wilderness* → *tribal hamlet* → *imperial capital with Wonder standee* → *ruined monument*.
-2. **`TradeRouteEdge`:**
-   - Stored purely as `(fromPoiId, toPoiId, startYear, endYear, isMaritime, isRoyalHighway)`.
-   - Actual spline paths are computed via slope-weighted A\* (land) or coastal bathymetry A\* (sea) and cached—zero hand-authored road coordinates required.
-3. **`EmpireTerritory`:**
-   - Coarse 12–40 vertex polygons (or Voronoi influence centers) active over `[startYear, endYear]`.
-   - Drives watercolor parchment tinting, dashed border ink lines, curved calligraphic realm banners (`"IMPERIUM ROMANUM"`), and the default `CultureStyle` of procedural filler hamlets inside its borders.
-4. **`HistoricalTerrainMutation`:**
-   - Rare, iconic physical alterations (Pompeii 79 CE ash/blight, Suez Canal 1869 CE, Panama Canal 1914 CE, Zuiderzee reclamation) expressed as declarative terrain ops gated by `year >= triggerYear`.
+### 3.1 Hybrid Ordinal + Calendar Timeline (`ChronoTimeline`)
+To represent primordial Creation, continental breakup, undated prehistory, approximate ancient dates, and synchronized calendar dates honestly on one continuous timeline without inventing false dates, `ChronoTimeline` ([`include/increation/chrono_timeline.hpp`](file:///c:/git/increation/include/increation/chrono_timeline.hpp)) maps a continuous `orderKey` into epistemic phases:
 
-### Layer 4: Combinatorial Art (`CultureStyle × SettlementTier` + Hero Wonders)
-You do not need custom art per city:
-- **~12 Procedural Architectural Style Kits** in `InkCanvas`:
-  - `PrehistoricMegalith`, `MesopotamianMudbrick`, `EgyptianMonumental`, `GrecoRomanClassical`, `CelticNordicTimber`, `EastAsianPagoda`, `SouthAsianTemple`, `IslamicDome`, `MesoamericanPyramid`, `MedievalEuropeanStone`, `EarlyModernColonial`, `IndustrialModern`.
-  - Each kit defines 4 tiers (`Camp`, `Hamlet`, `Town`, `Metropolis`, `Ruin`).
-- **~50–150 Bespoke Hero Wonders:** Iconic standees (Great Pyramid, Parthenon, Colosseum, Hagia Sophia, Great Wall, Angkor Wat, Machu Picchu) that visually anchor regions and act as compass landmarks.
+| `orderKey` Range | Phase | `DatePrecision` | Visual / Shader Effect (`GenesisRenderState`) |
+|---|---|---|---|
+| `[0, 600)` | Genesis Creation Days 1–6 (100 units/day) | `Primordial` (undated) | Modulates `lightFactor`, `skyClear`, `landEmergence`, `floraFactor`, `celestialFactor` |
+| `[600, 750)` | Eden & Unified Landmass (Pangaea) | `Primordial` | `tectonicProgress = 0.0` (supercontinent layout) |
+| `[750, 950)` | Continental Breakup | `Primordial` | `tectonicProgress` animates `0.0 → 1.0` (Pangaea → Modern Earth) |
+| `[950, 1000)` | Unknown Prehistoric Horizon (`~ ? ~`) | `UnknownSpan` | Bridges undated prehistory to the calendar floor |
+| `[1000, 3147)` | `3000 BCE – 854 BCE` (1 unit = 1 year) | `Approximate` | Displayed as `"c. 2100 BCE"` with uncertainty |
+| `[3147, 6026]` | `853 BCE` (Battle of Qarqar) – `2026 CE` | `Anchored` | Synchronized calendar dates (`853 BCE`, `70 CE`, etc.) |
+
+The interactive timeline bar exposes 5 era-zoom ranges (`GENESIS`, `FULL`, `PATRIARCH`, `KINGDOMS`, `1ST CENT`) via `ChronicleBridge::eraZoomRange()`, keeping fine-grained scrubbing comfortable across both 3,000-year spans and 1st-century CE events.
+
+### 3.2 Event-Sourced History (`HistoryChronicle`)
+History is never baked as per-century map snapshots. [`HistoryChronicle`](file:///c:/git/increation/include/increation/history_chronicle.hpp) loads a single JSON chronicle (default: [`data/biblical_world_chronicle.json`](file:///c:/git/increation/data/biblical_world_chronicle.json)) and evaluates a `WorldEpochSnapshot` live at any `HistoricalYear`:
+
+- **`HistoricalPoi`:** Fixed `(lat, lon)` + deterministic `seed` + chronologically sorted `PoiKeyframe` entries (`year`, `name`, `subtitle`, `tier`, `culture`, `wonder`, `scriptureRef`, `historicalNote`). Evaluating at `year` selects the latest keyframe with `kf.year <= year`.
+- **`TradeRouteEdge`:** Temporal routes and multi-stop journeys (`fromPoiId`, `toPoiId`, optional `waypointPoiIds`, `startYear`, `endYear`, `isMaritime`, `isRoyalHighway`, `isJourney`, `scriptureRef`, `historicalNote`).
+- **`EmpireTerritory`:** Coarse 10–40 vertex boundary polygons active over `[startYear, endYear]` with banner color, anchor, and `CultureStyle`.
+- **`HistoricalEvent`:** Timestamped Biblical or contemporaneous worldwide anchor events (`year`, optional `endYear`, `region`, `location`, `poiId`, `scriptureRef`, `summary`, `isWorldwide`).
+- **`HistoricalTerrainMutation`:** Era-gated physical mutations (`CarveCanal`, `VolcanicBlight`, `LandReclaim`, `FloodBasin`) triggered at `year >= triggerYear`.
+
+### 3.3 `ChronicleBridge`
+[`ChronicleBridge`](file:///c:/git/increation/include/increation/chronicle_bridge.hpp) translates evaluated `WorldEpochSnapshot` + `ChronoPoint` state into live GPU primitives and UI interactions:
+- Emits `MapRoute` entries (amber glowing journeys, cased trade routes, dashed empire borders) for `RibbonPass`.
+- Emits altitude-tiered `MapLabel` entries (cities, regions, empire banners) for `OverlayPass`.
+- Performs screen-space POI hit-testing on both the streaming terrain and the 3D globe to open click-to-inspect **Chronicle Cards**.
+- Powers the `Ctrl+K` / `Ctrl+P` **Command Palette** with fuzzy scoring across cities, events, journeys, era tabs, primordial milestones, and direct year parsing.
+
+### 3.4 Compact Binary Earth Packs (`EarthAtlas`)
+[`EarthAtlas`](file:///c:/git/increation/include/increation/earth_atlas.hpp) provides compact binary loaders (`INCRDEM1` `.dem16`, `INCRCLM1` `.clim`, `INCRRVR1` `.rivers`) baked by [`tools/bake_earth_data.py`](file:///c:/git/increation/tools/bake_earth_data.py):
+- `data/earth_global.dem16` feeds `GlobePass` relief and tectonic warping.
+- `data/earth_global.clim` (temperature + moisture raster) feeds `TileTerrainPass` procedural biome shading worldwide.
 
 ---
 
-## 3. Map Projection, Scale & East-West World Wrapping
+## 4. WebGPU Rendering Pipeline (`increation_engine`)
 
-### Why Equirectangular (Plate Carrée) + Cylindrical Wrap Wins for 2.5D Tabletop
-- **O(1) Coordinate Conversion:**
-  $$x = \frac{\text{lon}}{180^\circ} \cdot \frac{W_{\text{world}}}{2}, \qquad z = -\frac{\text{lat}}{90^\circ} \cdot \frac{H_{\text{world}}}{2}$$
-- **Seamless Circumnavigation:**
-  - World width $W_{\text{world}}$ wraps modulo $W_{\text{world}}$ along $X$ (crossing the International Date Line at $\pm 180^\circ$ seamlessly streams chunks from the opposite side).
-  - High-latitude polar caps ($|\text{lat}| > 78^\circ$) transition into impassable `GlacialIce` pack sheets, avoiding polar projection distortion and singularities.
-- **Recommended Global Tabletop Scale:**
-  - Full Earth canvas: **`4096m × 2048m`** (~10 km per tabletop meter at the equator).
-  - Regional vertical slice (e.g., Mediterranean Basin): **`1024m × 512m`** (~4 km per tabletop meter) for denser city spacing and naval island-hopping.
+All 3D passes render into a 4× MSAA `RGBA16Float` HDR buffer managed by `PostFxPass`, then resolve through tone-mapping and bloom before crisp 2D typography and HUD elements are drawn on top.
+
+### Pass 1: Worldwide Streaming Terrain (`TileTerrainPass` + `TileFetcher`)
+- **Slippy-Tile Quadtree (`z2 – z11`):** Selects optimal Web Mercator zoom level from camera altitude and renders up to 64 visible tiles per frame via 256-byte dynamic uniform offsets, keeping up to 96 decoded GPU tiles in an LRU cache.
+- **Asynchronous `TileFetcher`:** Downloads AWS Terrarium DEM PNG tiles on background worker threads via native **WinHTTP** (Windows) or **Emscripten Fetch** (WASM), decodes 256×256 `float32` elevations + R8 water/inland-lake masks, and persists raw tiles under `data/tile_cache/`.
+- **Camera-Centered Coordinates:** Computes local world coordinates in kilometers (`+X` East, `+Y` Up, `+Z` South) centered on the camera with seamless 360° longitude wrapping—preventing float32 jitter even at 1.5 km altitude anywhere on Earth.
+- **Procedural Historical Shading (`tile_terrain.wgsl`):** Shades land from true elevation, slope normals, global climate texture, and world-locked fractal micro-detail; shades water by true bathymetric depth (teal shallows → deep navy); modulates surface appearance live from `GenesisRenderState` / `EpochParams` (sea level, moisture, flora, light, sky clarity, land emergence).
+
+### Pass 1 (Alternative): Static Regional Terrain & Cross-Sections (`TerrainPass` + `CrossSectionPass`)
+- When launched with `--region` / `--inset` packs (generated by [`tools/fetch_region.py`](file:///c:/git/increation/tools/fetch_region.py) from AWS Terrarium DEM + CC BY 4.0 EOX Sentinel-2 2016 imagery), `TerrainPass` runs a compute-shader shadow bake (`shadow_bake.wgsl`) for shimmer-free low-sun relief shadows and supports nested high-resolution insets (`renderAsInset` with depth sharing and cutout margin).
+- `CrossSectionPass` (`cross_section.wgsl`) animates a terrain clip plane that sweeps away one side of the map to expose a vertical geological/bathymetric profile wall.
+
+### Pass 2: Glowing Data Layer (`RibbonPass`)
+- Renders routes, Biblical journeys, trade lanes, and empire borders in two sub-passes (`ribbon.wgsl`):
+  1. **Dark chart casing** (normal blending) so lines stay legible over bright desert terrain.
+  2. **Additive HDR glow** (un-tonemapped amber/teal/gold core) that selectively triggers bloom in `PostFxPass`.
+- Width dynamically clamps to `max(realWidthKm, minScreenPixels)` per vertex so routes stay legible from orbit while preserving true width up close. Supports draw-on reveal, travelling head markers, flowing pulses, and dashed styling.
+
+### Pass 3: Whole-Earth Globe (`GlobePass`)
+- Renders the full Earth sphere (`globe.wgsl`) using NASA GIBS Blue Marble equirectangular imagery (fetched by [`tools/fetch_world.py`](file:///c:/git/increation/tools/fetch_world.py)) combined with `data/earth_global.dem16`, a Fresnel atmosphere rim, and a starfield.
+- Driven by `GenesisRenderState`: animates Creation Days 1–6 (primordial darkness → light → waters/expanse → dry land & flora → sun/stars) and continuous Pangaea → Modern continental plate drift.
+- Matches the flat map camera mathematically so `globeBlend ∈ [0, 1]` dissolves smoothly between terrain and globe.
+
+### Pass 4: HDR Post-Processing (`PostFxPass`)
+- Resolves the `RGBA16Float` scene buffer (`postfx.wgsl`) with selective bloom on glowing ribbons/beacons, altitude- and pitch-aware tilt-shift depth-of-field, warm documentary color grading, and subtle vignette.
+
+### Pass 5: Typography & Zero-DOM HUD (`OverlayPass` + `TextEngine`)
+- **`TextEngine`:** Uses **FreeType 2.13.3** + **HarfBuzz 10.2.0** for full UTF-8 script/direction shaping (Latin, Greek, and RTL Hebrew) with em-tracking, rasterizing glyphs on demand into a `2048×2048` R8 atlas.
+- **`OverlayPass` (`overlay2d.wgsl`):** Projects all world pins and altitude-tiered map labels through a single world → screen projection per frame, and draws all interactive chrome directly on the WebGPU canvas (zero HTML DOM UI):
+  - Top year/era badge & telemetry bar
+  - Bottom draggable timeline scrubber with era-zoom tabs, `~3000 BCE` horizon marker, and `853 BCE` Qarqar anchor marker
+  - Click-to-inspect Chronicle Cards, `Ctrl+K` Command Palette, story subtitles, pause prompts, and toast notifications
 
 ---
 
-## 4. Primary Focus: Biblical & Ancient World Timeline (`~3000 BCE` Onward, with Worldwide Context)
+## 5. Embedded Eatscript VM (`ScriptEngine`) & Documentary Pipeline
 
-Increation's primary content focus is traversing the **timeline of the Bible** (`~3000 BCE` through the 1st century CE and beyond) while accounting for **contemporaneous worldwide events** on the same unified `HistoricalYear` axis.
+### 5.1 Eatscript Integration (`engine/script/script_engine.hpp`)
+Increation embeds the decoupled **Eatscript** VM (`../eatscript` or `FetchContent` from `maddestlabs/eatscript`) to author both interactive guided tours and deterministic video scripts without recompiling C++:
+- **Story / Director API:** Cursor-based timeline builder (`story.title`, `story.set_year`, `story.fly_to`, `story.travel`, `story.orbit`, `story.pin`, `story.card`, `story.subtitle`, `story.wait`, `story.pause`, `chronicle.load`). Populates `increation::Timeline` directly so any `.eats` file works identically in guided interactive mode, `--preview`, and `--export-video`.
+- **Live Interactive Hooks:** Optional callbacks (`on_year_change`, `on_select_poi`, `on_frame`) with `F5` hot-reload during live exploration.
+- **Example:** [`stories/exodus_wilderness.eats`](file:///c:/git/increation/stories/exodus_wilderness.eats) walks through Israel's 40-year wilderness journey (`1446–1406 BCE`) with animated routes, orbits at Mount Sinai and Mount Nebo, scripture cards, and interactive pause stops.
 
-- **Detailed Design & Handoff Plan:** See [`BIBLICAL_TIMELINE_PLAN.md`](file:///c:/git/increation/BIBLICAL_TIMELINE_PLAN.md) for the full era breakdown, Ancient Near East + Mediterranean geographic bounds (`20°N–48°N, -10°W–56°E`), worldwide anchor events, non-linear timeline zoom notes, and `Ctrl+K` Command Palette roadmap.
-- **Current Working Vertical Slice (`Mediterranean Antiquity`):**
-  - **Geographic Bounds:** `lat ∈ [28°N, 48°N]`, `lon ∈ [-10°W, 38°E]` (backed by Natural Earth 1:50m `.dem16`, `.clim`, and 61 `.rivers`).
-  - **Starter Chronicle:** [`data/mediterranean_chronicle.json`](file:///c:/git/increation/data/mediterranean_chronicle.json) — 10 keyframed cities (including Rome, Carthage, Athens, Alexandria, Constantinople, Jerusalem, Pompeii, Syracuse, Massalia, Memphis & Giza), 7 bespoke hand-inked Hero Wonders, 5 empire polygons with watercolor frontier washes & dashed ink borders, A\* land/sea trade routes, and the 79 CE Vesuvius mutation.
-  - **Eatscript Entry Point:** [`scenes/mediterranean_antiquity.eats`](file:///c:/git/increation/scenes/mediterranean_antiquity.eats).
+### 5.2 Offline 4K/60fps Video & Audio Pipeline (Native)
+- **`VideoExporter` + `OfflineAudioMixer`:** Renders frames deterministically to an offscreen WebGPU target, reads back pixels, mixes scheduled audio clips via `miniaudio` at 48 kHz, and pipes frames to FFmpeg (`nvenc`, `amf`, `qsv`, `videotoolbox`, or `x264`).
+- **`director/` Tooling:** [`director/build_timeline.py`](file:///c:/git/increation/director/build_timeline.py) compiles episode `storyboard.json` files (e.g., [`episodes/01_biblical_overview/storyboard.json`](file:///c:/git/increation/episodes/01_biblical_overview/storyboard.json)) into deterministic `timeline.json`, cached ElevenLabs narration, `captions.srt`, and YouTube `chapters.txt`; [`director/export_mp4.py`](file:///c:/git/increation/director/export_mp4.py) drives headless rendering and two-pass `-14 LUFS` loudness normalization.
 
 ---
 
-## 5. Implementation Roadmap
+## 6. Zero-DOM WebAssembly & Mobile Touch Architecture
 
-1. **Phase 1 (Complete):** Core C++20 types (`MapProjection`, `EarthAtlas`, `HistoryChronicle`), JSON chronicle loader, and CMake project structure.
-2. **Phase 2 (Complete):** Compact binary loaders (`.dem16`, `.clim`, `.rivers`), Python GIS baker (`tools/bake_earth_data.py`) for ETOPO1 & Natural Earth 1:50m, and world-space AABB culling.
-3. **Phase 3 (Complete):** Encharted WebGPU bridge (`ChartWorld` external terrain sampler & custom overlays), 7 bespoke Hero Wonder `InkCanvas` standees, cached A\* land/sea routing, empire watercolor frontier bands & dashed borders, interactive draggable timeline, and `Ctrl+K` Command Palette.
-4. **Phase 4 (Next — Biblical & Worldwide Timeline):** Expand bounds to the Ancient Near East + Mediterranean (`20°N–48°N, -10°W–56°E`) and timeline floor to `3000 BCE`, author the Biblical + worldwide chronicle (`scriptureRef`, journeys, events, Ancient Near East Wonders), add multi-scale timeline zoom, and add click-to-inspect Chronicle Cards.
+The Emscripten build (`build-web.ps1` and [`.github/workflows/pages.yml`](file:///c:/git/increation/.github/workflows/pages.yml)) compiles the entire engine with `-O3 -msimd128 --use-port=emdawnwebgpu` and preloads only the minimal runtime bundle:
+- WGSL shaders (`styles/map-explainer/shaders/*.wgsl`)
+- Fonts (`BarlowCondensed-SemiBold.ttf`, `NotoSans-Regular.ttf`)
+- Web-sized Earth globe texture (`earth_s2_2016_web.jpg`)
+- Global climate grid (`data/earth_global.clim`)
+- Primary chronicle (`data/biblical_world_chronicle.json`) and story scripts (`stories/*.eats`)
+
+All high-resolution DEM relief tiles stream on demand over CORS via Emscripten Fetch. [`web/index.html`](file:///c:/git/increation/web/index.html) is a minimal full-viewport WebGPU canvas shell with zero DOM UI chrome, while `src/main.cpp` registers native Emscripten touch callbacks for 1-finger pan/tap, timeline bar scrubbing, and 2-finger pinch-zoom + twist-orbit with proper DPR scaling.
+
+---
+
+## 7. Data Attribution & Licensing
+
+All real-world datasets follow the license-clean rules in [`styles/map-explainer/STYLE.md`](file:///c:/git/increation/styles/map-explainer/STYLE.md):
+- **Elevation / Bathymetry:** AWS Terrain Tiles (Terrarium DEM — SRTM, GMTED, ETOPO1, GEBCO; free with attribution).
+- **Whole-Earth Globe Imagery:** NASA Blue Marble Next Generation & Shaded Relief Bathymetry via NASA GIBS (Public Domain).
+- **Optional Static Regional Imagery:** EOX Sentinel-2 Cloudless **2016** release (CC BY 4.0).
+- **Vector Coastlines & Rivers (`.dem16` / `.rivers` baker):** Natural Earth 1:50m (Public Domain).
+- **Fonts:** Barlow Condensed & Noto Sans (SIL Open Font License).

@@ -350,6 +350,19 @@ void TileFetcher::requestTile(TileKey key, bool highPriority) {
     pumpWebQueue();
 }
 
+void TileFetcher::pruneStaleZoom(int keepZoom, int minPinnedZoom) {
+    if (!running_.load() || !webState_) return;
+    std::deque<TileKey> kept;
+    for (const auto& k : reqQueue_) {
+        if (k.z == keepZoom || k.z <= minPinnedZoom) {
+            kept.push_back(k);
+        } else {
+            inFlight_.erase(k);
+        }
+    }
+    reqQueue_.swap(kept);
+}
+
 void TileFetcher::popCompleted(std::vector<DecodedTile>& outTiles, size_t maxCount) {
     while (!doneQueue_.empty() && outTiles.size() < maxCount) {
         outTiles.push_back(std::move(doneQueue_.front()));
@@ -365,7 +378,7 @@ size_t TileFetcher::pendingCount() const {
 void TileFetcher::pumpWebQueue() {
     if (!running_.load() || !webState_ || !webState_->alive) return;
 
-    constexpr size_t kMaxConcurrentTiles = 10;
+    constexpr size_t kMaxConcurrentTiles = 6;
     while (webState_->activeTiles < kMaxConcurrentTiles && !reqQueue_.empty()) {
         const TileKey key = reqQueue_.front();
         reqQueue_.pop_front();
@@ -482,6 +495,20 @@ void TileFetcher::requestTile(TileKey key, bool highPriority) {
     if (highPriority) reqQueue_.push_front(key);
     else reqQueue_.push_back(key);
     reqCv_.notify_one();
+}
+
+void TileFetcher::pruneStaleZoom(int keepZoom, int minPinnedZoom) {
+    if (!running_.load()) return;
+    std::lock_guard<std::mutex> lk(reqMutex_);
+    std::deque<TileKey> kept;
+    for (const auto& k : reqQueue_) {
+        if (k.z == keepZoom || k.z <= minPinnedZoom) {
+            kept.push_back(k);
+        } else {
+            inFlight_.erase(k);
+        }
+    }
+    reqQueue_.swap(kept);
 }
 
 void TileFetcher::popCompleted(std::vector<DecodedTile>& outTiles, size_t maxCount) {

@@ -103,6 +103,7 @@ private:
 
     bool ensureDepthTarget(WgpuContext& gpu);
     bool buildClimateTexture(WgpuContext& gpu, const std::string& climatePath);
+    bool buildNoiseTexture(WgpuContext& gpu);
     bool buildPipeline(WgpuContext& gpu, const std::string& wgslPath, WGPUTextureFormat targetFormat);
     bool buildGridMesh(WgpuContext& gpu, uint32_t segs);
     void uploadCompletedTiles(WgpuContext& gpu);
@@ -111,7 +112,7 @@ private:
 
     static constexpr int kMinZoom = 2;
     static constexpr int kMaxZoom = 11;
-    static constexpr size_t kMaxCachedTiles = 96;
+    static constexpr size_t kMaxCachedTiles = 192;
     static constexpr uint32_t kMaxDrawSlots = 64;
     static constexpr uint32_t kUniformStride = 256; // 256-byte aligned dynamic offset
 
@@ -132,8 +133,11 @@ private:
     uint32_t indexCount_ = 0;
     WGPUSampler sampler_ = nullptr;
     WGPUSampler climateSampler_ = nullptr;
+    WGPUSampler noiseSampler_ = nullptr;
     WGPUTexture climateTex_ = nullptr;
     WGPUTextureView climateView_ = nullptr;
+    WGPUTexture noiseTex_ = nullptr;
+    WGPUTextureView noiseView_ = nullptr;
 
     WGPUTexture depthTex_ = nullptr;
     WGPUTextureView depthView_ = nullptr;

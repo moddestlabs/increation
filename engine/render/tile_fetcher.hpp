@@ -61,6 +61,9 @@ public:
     // Enqueue a tile request (deduplicated; highPriority pushes to front of queue)
     void requestTile(TileKey key, bool highPriority = false);
 
+    // Drop queued (not yet active) requests from stale zoom levels when zooming rapidly
+    void pruneStaleZoom(int keepZoom, int minPinnedZoom = 2);
+
     // Pop up to maxCount decoded tiles ready for GPU upload
     void popCompleted(std::vector<DecodedTile>& outTiles, size_t maxCount = 4);
 

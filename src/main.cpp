@@ -232,7 +232,11 @@ int main(int argc, char** argv) {
     uint32_t width = 1600;
     uint32_t height = 900;
     uint32_t fps = 60;
+#ifdef __EMSCRIPTEN__
+    uint32_t msaa = 1;
+#else
     uint32_t msaa = 4;
+#endif
     bool previewScripted = false;
     bool preferLowPower = false;
 
