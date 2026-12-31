@@ -52,7 +52,6 @@ $emsdkCandidatePaths = @(
     "$env:USERPROFILE\emsdk",
     "C:\git\eatsbeats\emsdk",
     "C:\git\eatsbits\emsdk",
-    (Join-Path (Split-Path $rootDir -Parent) "encharted\emsdk"),
     (Join-Path $rootDir "emsdk")
 ) + (Get-ChildItem -Path (Join-Path (Split-Path $rootDir -Parent) "*\emsdk") -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
 
