@@ -82,14 +82,20 @@ if(INCREATION_BUILD_APP)
     FetchContent_MakeAvailable(harfbuzz)
 
     # -----------------------------------------------------------------------
-    # 2b. Decoupled Eatscript VM (from sibling ../eatscript repo)
+    # 2b. Decoupled Eatscript VM (local ../eatscript or FetchContent fallback)
     # -----------------------------------------------------------------------
     set(EATSCRIPT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../eatscript" CACHE PATH "Path to decoupled Eatscript repository")
     set(EATSCRIPT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     if(EXISTS "${EATSCRIPT_DIR}/CMakeLists.txt")
         add_subdirectory("${EATSCRIPT_DIR}" "${CMAKE_BINARY_DIR}/_deps/eatscript" EXCLUDE_FROM_ALL)
     else()
-        message(FATAL_ERROR "Eatscript repository not found at EATSCRIPT_DIR='${EATSCRIPT_DIR}'. Set -DEATSCRIPT_DIR=<path>.")
+        FetchContent_Declare(
+            eatscript
+            GIT_REPOSITORY https://github.com/maddestlabs/eatscript.git
+            GIT_TAG main
+            GIT_SHALLOW TRUE
+        )
+        FetchContent_MakeAvailable(eatscript)
     endif()
 
     # -----------------------------------------------------------------------
