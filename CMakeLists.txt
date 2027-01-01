@@ -35,146 +35,35 @@ target_include_directories(increation_core PUBLIC
 )
 
 # ---------------------------------------------------------------------------
-# 2. Vendored GLFW 3.4 & FetchContent (FreeType, HarfBuzz, nlohmann/json)
+# 2. Decoupled SeasEngine (local ../seasengine or FetchContent fallback)
 # ---------------------------------------------------------------------------
 option(INCREATION_BUILD_APP "Build interactive & video-export Increation application" ON)
 
 if(INCREATION_BUILD_APP)
-    if(NOT EMSCRIPTEN)
-        set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-        set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-        set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-        set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-        add_subdirectory(third_party/glfw EXCLUDE_FROM_ALL)
-    endif()
-
-    set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
-    set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
-    set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
-    set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
-    set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
-    set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
-
-    FetchContent_Declare(
-        freetype
-        URL https://github.com/freetype/freetype/archive/refs/tags/VER-2-13-3.tar.gz
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    )
-    FetchContent_MakeAvailable(freetype)
-
-    set(HB_HAVE_FREETYPE ON CACHE BOOL "" FORCE)
-    set(HB_HAVE_GLIB OFF CACHE BOOL "" FORCE)
-    set(HB_HAVE_GOBJECT OFF CACHE BOOL "" FORCE)
-    set(HB_HAVE_ICU OFF CACHE BOOL "" FORCE)
-    set(HB_HAVE_GRAPHITE2 OFF CACHE BOOL "" FORCE)
-    set(HB_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    set(HB_BUILD_UTILS OFF CACHE BOOL "" FORCE)
-    set(HB_BUILD_SUBSET OFF CACHE BOOL "" FORCE)
-    set(HB_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-    set(FREETYPE_INCLUDE_DIRS "${freetype_SOURCE_DIR}/include" CACHE PATH "" FORCE)
-    set(FREETYPE_LIBRARIES freetype CACHE STRING "" FORCE)
-
-    FetchContent_Declare(
-        harfbuzz
-        URL https://github.com/harfbuzz/harfbuzz/releases/download/10.2.0/harfbuzz-10.2.0.tar.xz
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    )
-    FetchContent_MakeAvailable(harfbuzz)
-
-    # -----------------------------------------------------------------------
-    # 2b. Decoupled Eatscript VM (local ../eatscript or FetchContent fallback)
-    # -----------------------------------------------------------------------
-    set(EATSCRIPT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../eatscript" CACHE PATH "Path to decoupled Eatscript repository")
-    set(EATSCRIPT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-    if(EXISTS "${EATSCRIPT_DIR}/CMakeLists.txt")
-        add_subdirectory("${EATSCRIPT_DIR}" "${CMAKE_BINARY_DIR}/_deps/eatscript" EXCLUDE_FROM_ALL)
+    set(SEASENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../seasengine" CACHE PATH "Path to decoupled SeasEngine repository")
+    if(EXISTS "${SEASENGINE_DIR}/CMakeLists.txt")
+        add_subdirectory("${SEASENGINE_DIR}" "${CMAKE_BINARY_DIR}/_deps/seasengine" EXCLUDE_FROM_ALL)
     else()
         FetchContent_Declare(
-            eatscript
-            GIT_REPOSITORY https://github.com/maddestlabs/eatscript.git
+            seasengine
+            GIT_REPOSITORY https://github.com/maddestlabs/seasengine.git
             GIT_TAG main
             GIT_SHALLOW TRUE
         )
-        FetchContent_MakeAvailable(eatscript)
+        FetchContent_MakeAvailable(seasengine)
     endif()
 
     # -----------------------------------------------------------------------
-    # 3. True-Scale WebGPU Cartographic & Video Engine Library
-    # -----------------------------------------------------------------------
-    set(INCREATION_ENGINE_SOURCES
-        engine/core/wgpu_context.cpp
-        engine/core/timeline.cpp
-        engine/core/map_controller.cpp
-        engine/script/script_engine.cpp
-        src/chronicle_bridge.cpp
-        engine/render/terrain_pass.cpp
-        engine/render/tile_fetcher.cpp
-        engine/render/tile_terrain_pass.cpp
-        engine/render/globe_pass.cpp
-        engine/render/cross_section_pass.cpp
-        engine/render/ribbon_pass.cpp
-        engine/render/postfx_pass.cpp
-        engine/render/overlay_pass.cpp
-        engine/text/text_engine.cpp
-        third_party/stb/stb_image.c
-    )
-    if(NOT EMSCRIPTEN)
-        list(APPEND INCREATION_ENGINE_SOURCES
-            engine/core/video_exporter.cpp
-            engine/core/audio_mixer.cpp
-        )
-    endif()
-
-    add_library(increation_engine STATIC ${INCREATION_ENGINE_SOURCES})
-
-    target_include_directories(increation_engine PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/engine
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb
-        ${freetype_SOURCE_DIR}/include
-        ${harfbuzz_SOURCE_DIR}/src
-    )
-
-    if(EMSCRIPTEN)
-        target_compile_options(increation_engine PUBLIC --use-port=emdawnwebgpu)
-        target_link_libraries(increation_engine PUBLIC
-            increation_core
-            eatscript::eatscript
-            freetype
-            harfbuzz
-        )
-    else()
-        target_include_directories(increation_engine PUBLIC
-            ${CMAKE_CURRENT_SOURCE_DIR}/third_party/wgpu/include
-            ${CMAKE_CURRENT_SOURCE_DIR}/third_party/glfw/include
-            ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio
-        )
-        target_link_libraries(increation_engine PUBLIC
-            increation_core
-            eatscript::eatscript
-            glfw
-            freetype
-            harfbuzz
-        )
-    endif()
-
-    if(WIN32 AND NOT EMSCRIPTEN)
-        set(WGPU_NATIVE_LIB "${CMAKE_CURRENT_SOURCE_DIR}/third_party/wgpu/lib/wgpu_native.dll.lib")
-        target_link_libraries(increation_engine PUBLIC ole32 winmm user32 gdi32 winhttp "${WGPU_NATIVE_LIB}")
-    elseif(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
-        target_link_libraries(increation_engine PUBLIC pthread dl m)
-    endif()
-
-    # -----------------------------------------------------------------------
-    # 4. Increation Native Desktop / WebAssembly & WebGPU Executable
+    # 3. Increation Native Desktop / WebAssembly & WebGPU Executable
     # -----------------------------------------------------------------------
     add_executable(increation
         src/main.cpp
+        src/chronicle_bridge.cpp
+        src/chronicle_script_api.cpp
     )
 
     target_link_libraries(increation PRIVATE
-        increation_engine
+        seas::seas
         increation_core
     )
 
@@ -243,7 +132,7 @@ if(INCREATION_BUILD_APP)
     elseif(WIN32)
         add_custom_command(TARGET increation POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_SOURCE_DIR}/third_party/wgpu/lib/wgpu_native.dll"
+                "${SEAS_WGPU_NATIVE_DLL}"
                 "$<TARGET_FILE_DIR:increation>/wgpu_native.dll"
             COMMENT "Copying wgpu_native.dll alongside increation.exe"
         )

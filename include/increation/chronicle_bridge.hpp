@@ -70,8 +70,8 @@ public:
 
     // Build dynamic RibbonPass routes (journeys, trade routes, empire borders)
     // and OverlayPass labels (altitude-tiered POIs, empire banners) for currentYear_
-    void buildRenderData(std::vector<MapRoute>& outRoutes,
-                         std::vector<MapLabel>& outLabels,
+    void buildRenderData(std::vector<seas::MapRoute>& outRoutes,
+                         std::vector<seas::MapLabel>& outLabels,
                          bool showEmpires = true,
                          bool showRoutes = true,
                          double revealBaseSec = -10.0) const;
@@ -79,15 +79,15 @@ public:
     // Click-to-inspect active POIs on screen (works on both globe and streaming/regional terrain)
     bool hitTestPoi(float mx, float my,
                     uint32_t vpW, uint32_t vpH,
-                    const TerrainPass* terrain,
-                    const TileTerrainPass* tileTerrain,
-                    const CameraState& camera,
-                    ChronicleCardHud& outCard) const;
+                    const seas::TerrainPass* terrain,
+                    const seas::TileTerrainPass* tileTerrain,
+                    const seas::CameraState& camera,
+                    seas::ChronicleCardHud& outCard) const;
 
     // Populate a Chronicle Card from a specific POI, Event, or Journey
-    bool buildCardForPoiId(const std::string& poiId, ChronicleCardHud& outCard) const;
-    bool buildCardForEvent(const HistoricalEvent& ev, ChronicleCardHud& outCard) const;
-    bool buildCardForJourney(const TradeRouteEdge& route, ChronicleCardHud& outCard) const;
+    bool buildCardForPoiId(const std::string& poiId, seas::ChronicleCardHud& outCard) const;
+    bool buildCardForEvent(const HistoricalEvent& ev, seas::ChronicleCardHud& outCard) const;
+    bool buildCardForJourney(const TradeRouteEdge& route, seas::ChronicleCardHud& outCard) const;
 
     // Fuzzy search for Ctrl+K Command Palette (cities, events, journeys, eras, direct years)
     std::vector<SearchHit> search(const std::string& query) const;

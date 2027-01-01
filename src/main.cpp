@@ -2,10 +2,12 @@
 #include "core/audio_mixer.hpp"
 #include "core/video_exporter.hpp"
 #endif
+#include "chronicle_script_api.hpp"
 #include "core/map_controller.hpp"
 #include "core/timeline.hpp"
 #include "core/wgpu_context.hpp"
 #include "increation/chronicle_bridge.hpp"
+#include "increation/earth_atlas.hpp"
 #include "render/cross_section_pass.hpp"
 #include "render/globe_pass.hpp"
 #include "render/overlay_pass.hpp"
@@ -98,14 +100,14 @@ void printUsage() {
 }
 
 struct InteractiveAppState {
-    increation::WgpuContext* gpu = nullptr;
-    increation::MapController* controller = nullptr;
+    seas::WgpuContext* gpu = nullptr;
+    seas::MapController* controller = nullptr;
     increation::ChronicleBridge* bridge = nullptr;
-    increation::TerrainPass* baseTerrain = nullptr;
-    increation::TileTerrainPass* tileTerrain = nullptr;
-    increation::RibbonPass* ribbonPass = nullptr;
-    increation::Timeline* liveTimeline = nullptr;
-    increation::ScriptEngine* scriptEngine = nullptr;
+    seas::TerrainPass* baseTerrain = nullptr;
+    seas::TileTerrainPass* tileTerrain = nullptr;
+    seas::RibbonPass* ribbonPass = nullptr;
+    seas::Timeline* liveTimeline = nullptr;
+    seas::ScriptEngine* scriptEngine = nullptr;
     std::function<void()> onReloadScript;
 
     // Interactive Eatscript Story / Guided Tour playback state
@@ -116,7 +118,7 @@ struct InteractiveAppState {
     size_t nextPauseIdx = 0;
     std::string storyPromptText;
 
-    increation::ChronicleCardHud card{};
+    seas::ChronicleCardHud card{};
     bool paletteOpen = false;
     std::string paletteQuery;
     int paletteSelected = 0;
@@ -282,7 +284,7 @@ int main(int argc, char** argv) {
     const bool exportMode = !exportVideoDir.empty();
     const bool scriptedMode = exportMode || previewScripted || !timelinePath.empty();
 
-    increation::Timeline timeline;
+    seas::Timeline timeline;
     if (!timelinePath.empty()) {
         if (!timeline.loadFromJsonFile(timelinePath)) {
             return 1;
@@ -342,12 +344,12 @@ int main(int argc, char** argv) {
     }
 
     // Optional Eatscript Story / Customization Engine
-    increation::ScriptEngine scriptEngine;
+    seas::ScriptEngine scriptEngine;
     if (!scriptPath.empty()) {
-        increation::ScriptHostContext sctx{};
-        sctx.bridge = &bridge;
+        seas::ScriptHostContext sctx{};
         sctx.timeline = &timeline;
         sctx.repoRoot = repoRoot.string();
+        increation::attachChronicleScriptApi(sctx, &bridge);
         scriptEngine.bind(sctx);
         std::string serr;
         if (!scriptEngine.runFile(scriptPath, &serr)) {
@@ -364,8 +366,8 @@ int main(int argc, char** argv) {
     }
 
     // Initialize WebGPU Context
-    increation::WgpuContext gpu;
-    increation::WgpuContextConfig cfg;
+    seas::WgpuContext gpu;
+    seas::WgpuContextConfig cfg;
     cfg.width = width;
     cfg.height = height;
     cfg.msaaSamples = msaa;
@@ -380,26 +382,55 @@ int main(int argc, char** argv) {
     }
 
     // Initialize Render Passes
-    increation::PostFxPass postFx;
+    seas::PostFxPass postFx;
     if (!postFx.initialize(gpu, shaderDir)) return 1;
     const WGPUTextureFormat hdrFmt = postFx.hdrFormat();
 
-    increation::GlobePass globePass;
+    seas::GlobePass globePass;
     const std::string globalDemPath = (repoRoot / "data" / "earth_global.dem16").string();
-    globePass.initialize(gpu, shaderDir, assetDir, hdrFmt, globalDemPath);
+    seas::PlanetElevationRaster globeDem{};
+    {
+        increation::EarthDemGrid demGrid{};
+        std::string demErr;
+        if (!globalDemPath.empty() && demGrid.loadFromFile(globalDemPath, &demErr)) {
+            globeDem.width = demGrid.width;
+            globeDem.height = demGrid.height;
+            globeDem.elevationMeters = std::move(demGrid.elevationMeters);
+        }
+    }
+    seas::PlanetConfig earthPlanet{};
+    earthPlanet.verticalExaggeration = 3.0f;
+    earthPlanet.sunElevationDeg = 22.0f;
+    earthPlanet.sunAzimuthDeg = 245.0f;
+    globePass.initialize(gpu, shaderDir, assetDir, hdrFmt,
+                         globeDem.valid() ? &globeDem : nullptr,
+                         earthPlanet);
 
     // Primary terrain: worldwide streaming slippy-tile quadtree (zero edges, zoom-anywhere z2..z11)
     // Falls back to legacy static regional bake only when --region is explicitly specified.
     const bool useStaticRegion = !regionDir.empty() && fs::exists(fs::path(regionDir) / "region.json") && !insetDir.empty() && false;
     (void)useStaticRegion;
 
-    increation::TileTerrainPass tileTerrain;
+    seas::TileTerrainPass tileTerrain;
     const std::string tileCacheDir = (repoRoot / "data" / "tile_cache").string();
     const std::string globalClimatePath = (repoRoot / "data" / "earth_global.clim").string();
-    tileTerrain.initialize(gpu, tileCacheDir, shaderDir, hdrFmt, 3.0f, 22.0f, 245.0f, globalClimatePath);
+    seas::PlanetClimateRaster earthClimate{};
+    {
+        increation::EarthClimateGrid climGrid{};
+        std::string climErr;
+        if (!globalClimatePath.empty() && climGrid.loadFromFile(globalClimatePath, &climErr)) {
+            earthClimate.width = climGrid.width;
+            earthClimate.height = climGrid.height;
+            earthClimate.temperature = std::move(climGrid.temperature);
+            earthClimate.moisture = std::move(climGrid.moisture);
+        }
+    }
+    tileTerrain.initialize(gpu, tileCacheDir, shaderDir, hdrFmt,
+                           earthClimate.valid() ? &earthClimate : nullptr,
+                           earthPlanet);
 
-    increation::TerrainPass baseTerrain;
-    increation::TerrainPass insetTerrain;
+    seas::TerrainPass baseTerrain;
+    seas::TerrainPass insetTerrain;
     std::array<float, 4> insetCutoutKm = {1.0f, 1.0f, -1.0f, -1.0f};
     if (!tileTerrain.isReady() && !regionDir.empty() && fs::exists(fs::path(regionDir) / "region.json")) {
         baseTerrain.initialize(gpu, regionDir, shaderDir, hdrFmt, 3.0f, 20.0f, 245.0f);
@@ -410,34 +441,34 @@ int main(int argc, char** argv) {
         }
     }
 
-    increation::RibbonPass ribbonPass;
+    seas::RibbonPass ribbonPass;
     if (tileTerrain.isReady()) {
         ribbonPass.initializeStreaming(gpu, shaderDir, hdrFmt);
     } else if (baseTerrain.isReady()) {
         ribbonPass.initialize(gpu, baseTerrain, timeline.routes, shaderDir, hdrFmt);
     }
 
-    increation::CrossSectionPass crossPass;
+    seas::CrossSectionPass crossPass;
     if (baseTerrain.isReady() && timeline.crossSection.enabled) {
         crossPass.initialize(gpu, baseTerrain, timeline.crossSection, shaderDir, hdrFmt);
     }
 
-    increation::TextEngine textEngine;
+    seas::TextEngine textEngine;
     textEngine.initialize(2048);
 
-    increation::OverlayPass overlayPass;
+    seas::OverlayPass overlayPass;
     overlayPass.initialize(gpu, textEngine, shaderDir, styleFontDir);
 
     // Preserve static timeline labels/routes for scripted & Eatscript story merging
-    std::vector<increation::MapLabel> staticTimelineLabels = timeline.labels;
-    std::vector<increation::MapRoute> staticTimelineRoutes = timeline.routes;
+    std::vector<seas::MapLabel> staticTimelineLabels = timeline.labels;
+    std::vector<seas::MapRoute> staticTimelineRoutes = timeline.routes;
 
     // Helper to sync Chronicle routes, labels & Genesis/Tectonic state into GPU passes
     int32_t lastSyncedYear = std::numeric_limits<int32_t>::min();
-    std::vector<increation::MapRoute> activeStreamingRoutes;
+    std::vector<seas::MapRoute> activeStreamingRoutes;
     auto syncChronicleToGpu = [&](double orderKey, bool showEmpires, bool showRoutes, bool mergeWithTimeline) {
-        std::vector<increation::MapRoute> chronRoutes;
-        std::vector<increation::MapLabel> chronLabels;
+        std::vector<seas::MapRoute> chronRoutes;
+        std::vector<seas::MapLabel> chronLabels;
         if (bridge.isLoaded()) {
             bridge.setOrderKey(orderKey, false);
             bridge.buildRenderData(chronRoutes, chronLabels, showEmpires, showRoutes, -10.0);
@@ -447,8 +478,19 @@ int main(int argc, char** argv) {
             ? bridge.chronoPoint()
             : increation::ChronoTimeline::evaluate(orderKey);
 
+        seas::WorldEnvironmentParams worldEnv{};
+        worldEnv.seaLevelOffsetM = cp.renderState.seaLevelOffsetM;
+        worldEnv.moistureBias = cp.renderState.moistureBias;
+        worldEnv.floraFactor = cp.renderState.floraFactor;
+        worldEnv.tempBias = cp.renderState.tempBias;
+        worldEnv.lightFactor = cp.renderState.lightFactor;
+        worldEnv.skyClear = cp.renderState.skyClear;
+        worldEnv.landEmergence = cp.renderState.landEmergence;
+        worldEnv.celestialFactor = cp.renderState.celestialFactor;
+        worldEnv.tectonicProgress = cp.renderState.tectonicProgress;
+
         if (globePass.isReady()) {
-            globePass.setGenesisState(cp.renderState);
+            globePass.setEnvironment(worldEnv);
         }
 
         if (mergeWithTimeline) {
@@ -456,7 +498,7 @@ int main(int argc, char** argv) {
             for (const auto& l : staticTimelineLabels) chronLabels.push_back(l);
         }
         if (tileTerrain.isReady()) {
-            tileTerrain.setGenesisState(cp.renderState);
+            tileTerrain.setEnvironment(worldEnv);
             activeStreamingRoutes = std::move(chronRoutes);
         } else if (ribbonPass.isReady() && baseTerrain.isReady()) {
             ribbonPass.setRoutes(gpu, baseTerrain, chronRoutes);
@@ -468,9 +510,9 @@ int main(int argc, char** argv) {
 
     bool tiltShiftEnabled = true;
 
-    auto renderFullFrame = [&](const increation::CameraState& cam,
+    auto renderFullFrame = [&](const seas::CameraState& cam,
                                double timeSec,
-                               const increation::InteractiveHudState* hud) -> bool {
+                               const seas::InteractiveHudState* hud) -> bool {
         WGPUTextureView msaaView = nullptr;
         WGPUTextureView colorTarget = gpu.beginFrame(&msaaView);
         if (!colorTarget) return false;
@@ -538,8 +580,8 @@ int main(int argc, char** argv) {
     // =========================================================================
 #ifndef __EMSCRIPTEN__
     if (exportMode) {
-        increation::OfflineAudioMixer mixer(48000);
-        std::vector<increation::ScheduledAudioClip> clips;
+        seas::OfflineAudioMixer mixer(48000);
+        std::vector<seas::ScheduledAudioClip> clips;
         for (const auto& beat : timeline.beats) {
             if (!beat.audioPath.empty()) {
                 clips.push_back({beat.audioPath, beat.startSec, 1.0f});
@@ -550,7 +592,7 @@ int main(int argc, char** argv) {
             return 1;
         }
 
-        increation::VideoExportConfig vcfg;
+        seas::VideoExportConfig vcfg;
         vcfg.outputDir = exportVideoDir;
         vcfg.ffmpegBin = ffmpegBin;
         vcfg.videoEncoder = videoEncoder;
@@ -560,7 +602,7 @@ int main(int argc, char** argv) {
         vcfg.sampleRate = 48000;
         vcfg.durationSec = timeline.totalDurationSec;
 
-        increation::VideoExporter exporter;
+        seas::VideoExporter exporter;
         const bool ok = exporter.run(
             gpu, vcfg,
             [&](uint64_t, double timeSec, float) -> bool {
@@ -623,7 +665,7 @@ int main(int argc, char** argv) {
     // =========================================================================
     // MODE 3: Interactive True-Scale Historical Map Explorer
     // =========================================================================
-    increation::MapController controller;
+    seas::MapController controller;
     InteractiveAppState app{};
     app.gpu = &gpu;
     app.controller = &controller;
@@ -636,8 +678,7 @@ int main(int argc, char** argv) {
 
     // Bind live interactive callbacks to Eatscript host (and support F5 hot-reload)
     auto bindLiveScriptHost = [&]() {
-        increation::ScriptHostContext sctx{};
-        sctx.bridge = &bridge;
+        seas::ScriptHostContext sctx{};
         sctx.controller = &controller;
         sctx.timeline = &timeline;
         sctx.liveCard = &app.card;
@@ -648,10 +689,10 @@ int main(int argc, char** argv) {
             app.showRoutes = rts;
             app.routesDirty = true;
         };
-        sctx.onChronicleDirty = [&]() {
+        increation::attachChronicleScriptApi(sctx, &bridge, [&]() {
             app.yearDirty = true;
             app.routesDirty = true;
-        };
+        });
         scriptEngine.bind(sctx);
     };
     bindLiveScriptHost();
@@ -746,7 +787,7 @@ int main(int argc, char** argv) {
                 s->leftDown = false;
                 const double moved = std::hypot(mx - s->leftDownX, my - s->leftDownY);
                 if (moved < 5.0) {
-                    increation::ChronicleCardHud hitCard{};
+                    seas::ChronicleCardHud hitCard{};
                     if (s->bridge->hitTestPoi(static_cast<float>(mx), static_cast<float>(my),
                                               s->gpu->width(), s->gpu->height(),
                                               s->baseTerrain->isReady() ? s->baseTerrain : nullptr,
@@ -945,7 +986,7 @@ int main(int argc, char** argv) {
                     const double moved = std::hypot(endX - s->touchDownX, endY - s->touchDownY);
                     const double tapSlop = 16.0 * std::max(scaleX, 1.0);
                     if (moved < tapSlop) {
-                        increation::ChronicleCardHud hitCard{};
+                        seas::ChronicleCardHud hitCard{};
                         if (s->bridge->hitTestPoi(static_cast<float>(endX), static_cast<float>(endY),
                                                   vpW, vpH,
                                                   s->baseTerrain->isReady() ? s->baseTerrain : nullptr,
@@ -1184,7 +1225,7 @@ int main(int argc, char** argv) {
 
         const auto& cam = controller.camera();
         const auto& cp = bridge.chronoPoint();
-        increation::InteractiveHudState hud{};
+        seas::InteractiveHudState hud{};
         hud.showInteractiveChrome = app.showHud;
         hud.showYearBadge = true;
         hud.currentYear = bridge.currentYear();
@@ -1225,6 +1266,7 @@ int main(int argc, char** argv) {
 
         hud.palette.open = app.paletteOpen;
         hud.palette.query = app.paletteQuery;
+        hud.palette.placeholder = "Search cities, biblical events, journeys, or years (e.g. 586 bce)...";
         hud.palette.selectedIndex = app.paletteSelected;
         for (const auto& h : app.paletteHits) {
             hud.palette.items.push_back({h.category, h.title, h.subtitle});

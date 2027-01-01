@@ -7,6 +7,14 @@
 
 namespace increation {
 
+using seas::CameraState;
+using seas::ChronicleCardHud;
+using seas::GlobePass;
+using seas::MapLabel;
+using seas::MapRoute;
+using seas::TerrainPass;
+using seas::TileTerrainPass;
+
 namespace {
 
 constexpr EraZoomRange kEraZooms[ChronicleBridge::kEraZoomCount] = {
